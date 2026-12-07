@@ -133,7 +133,12 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             model.error?.let { message -> AlertDialog(onDismissRequest={model.error=null},title={Text("操作未完成")},text={Text(message)},confirmButton={TextButton(onClick={model.error=null}) { Text("知道了") }}) }
             LayoutDialogs(model.layout)
             model.notifications.info?.let { text -> AlertDialog(onDismissRequest={model.notifications.info=null},title={Text("通知状态")},text={Text(text)},confirmButton={TextButton(onClick={model.notifications.info=null}) { Text("知道了") }}) }
-            if(model.discardAcademic)AlertDialog(onDismissRequest={model.discardAcademic=false},title={Text("放弃这次识别？")},text={Text("识别结果尚未导入，已保存的课表不会改变。")},confirmButton={TextButton(onClick=model::confirmDiscardAcademic) { Text("放弃识别") }},dismissButton={TextButton(onClick={model.discardAcademic=false}) { Text("继续核对") }})
+            if(model.discardAcademic)AlertDialog(
+                onDismissRequest={if(!model.academicBusy)model.discardAcademic=false},
+                title={Text("放弃这次识别？")},text={Text("识别结果尚未导入，已保存的课表不会改变。")},
+                confirmButton={TextButton(onClick=model::confirmDiscardAcademic,enabled=!model.academicBusy) { Text("放弃识别") }},
+                dismissButton={TextButton(onClick={model.discardAcademic=false},enabled=!model.academicBusy) { Text("继续核对") }},
+            )
             model.collision?.let { collision -> AlertDialog(
                 onDismissRequest={model.collision=null},title={Text("与现有课程时间重叠")},
                 text={Text(collision.collisions.joinToString("\n") { it.name }+"\n\n仍要保留这门课程吗？")},

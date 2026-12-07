@@ -37,7 +37,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -69,6 +68,7 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     var busy by mutableStateOf(false);private set
     var error by mutableStateOf<String?>(null)
     private val academicStore=AcademicDraftStore(application)
+    private val academicUpgrade=application.getSharedPreferences("academic-upgrade",Application.MODE_PRIVATE)
     var academicPending by mutableStateOf(saved.get<String>("academicPending"));private set
     var academicDraft by mutableStateOf<AcademicDraft?>(null);private set
     var academicPreview by mutableStateOf<Schedule?>(null);private set
@@ -115,21 +115,24 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
             val seed=AppDataCodec.decodeSchedule(draft).courses.single().copy(name=name)
             edit=EditPlan(baseline.courses.firstOrNull(),baseline,seed,obj.optBoolean("inline"))
         }.onFailure { error="上次课程草稿无法恢复；已保存的课程保留" } }
+        val restoredAcademicId=saved.get<String>("academicDraft")
         reload()
-        saved.get<String>("academicDraft")?.let { id -> viewModelScope.launch {
+        restoredAcademicId?.let { id -> viewModelScope.launch {
             academicBusy=true
             try {
-                val draft=withContext(Dispatchers.IO) { academicStore.load(id) }
-                val current=state.filterIsInstance<RepositoryState.Ready>().first().snapshot.data
-                val pending=current.pendingAcademic
-                if(pending!=null) {
-                    academicDraft=AcademicDraft(pending.id,pending.baseline,pending.raw,AcademicCodec.decode(pending.raw),pending.confirmedDate)
-                } else {
-                    fun withoutSource(s: Schedule)=s.copy(courses=s.courses.map { it.copy(source="") })
-                    val adjusted=if(withoutSource(draft.baseline)==withoutSource(current.schedule))draft.copy(baseline=current.schedule) else draft
-                    repository.update { if(it.pendingAcademic!=null)it else it.copy(pendingAcademic=PendingAcademicUpdate(adjusted.id,adjusted.raw,adjusted.baseline,java.time.Instant.now().toString(),adjusted.confirmedDate)) }
-                    academicDraft=adjusted
+                val ready=state.first { it !is RepositoryState.Loading } as? RepositoryState.Ready
+                    ?: error("本地数据暂未读取，稍后重新打开应用")
+                val current=ready.snapshot.data
+                val pending=if(current.pendingAcademic==null && !academicUpgrade.getBoolean("pendingMigrated",false)) {
+                    val legacy=withContext(Dispatchers.IO) { academicStore.load(id) }
+                    repository.update { restoreLegacyAcademic(it,legacy) }.data.pendingAcademic
+                } else current.pendingAcademic
+                if(!academicUpgrade.getBoolean("pendingMigrated",false))academicUpgrade.edit().putBoolean("pendingMigrated",true).commit()
+                if(pending?.id!=id) {
+                    saved.remove<String>("academicDraft")
+                    return@launch
                 }
+                academicDraft=withContext(Dispatchers.IO) { AcademicDraft(pending.id,pending.baseline,pending.raw,AcademicCodec.decode(pending.raw),pending.confirmedDate) }
                 academicKeepManual=current.settings.keepManualOnAcademic;rebuildAcademicPreview()
             }
             catch(cancelled: CancellationException) { throw cancelled }
@@ -150,22 +153,23 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     fun reload() { viewModelScope.launch {
         val result=repository.initialize()
         if(!initialized && result is RepositoryState.Ready) { initialized=true;if(saved.get<String>("tab")==null)tab=if(result.snapshot.data.settings.timetableMode=="grid") MainTab.GRID else MainTab.LIST }
-        val marker=getApplication<Application>().getSharedPreferences("academic-upgrade",Application.MODE_PRIVATE)
-        if(result is RepositoryState.Ready && !marker.getBoolean("pendingMigrated",false)) {
+        if(result is RepositoryState.Ready && !academicBusy && !academicUpgrade.getBoolean("pendingMigrated",false)) {
             val migrated=runCatching {
-            if(result.snapshot.data.pendingAcademic==null && saved.get<String>("academicDraft")==null) {
-                val legacy=withContext(Dispatchers.IO) { academicStore.latestLegacyDraft() }
-                if(legacy!=null)repository.update { current ->
-                    fun withoutSource(s: Schedule)=s.copy(courses=s.courses.map { it.copy(source="") })
-                    val base=if(withoutSource(legacy.baseline)==withoutSource(current.schedule))current.schedule else legacy.baseline
-                    if(current.pendingAcademic==null)current.copy(pendingAcademic=PendingAcademicUpdate(legacy.id,legacy.raw,base,java.time.Instant.now().toString(),legacy.confirmedDate)) else current
+                if(result.snapshot.data.pendingAcademic==null) {
+                    val legacy=withContext(Dispatchers.IO) { academicStore.latestLegacyDraft() }
+                    if(legacy!=null)repository.update { restoreLegacyAcademic(it,legacy) }
                 }
-            }
-            true
+                true
             }.getOrElse { if(it is CancellationException)throw it;message("旧识别结果暂未恢复，稍后重新打开应用重试");false }
-            if(migrated)marker.edit().putBoolean("pendingMigrated",true).commit()
+            if(migrated)academicUpgrade.edit().putBoolean("pendingMigrated",true).commit()
         }
     } }
+    private fun restoreLegacyAcademic(current: AppData,legacy: AcademicDraft): AppData {
+        if(current.pendingAcademic!=null)return current
+        fun withoutSource(schedule: Schedule)=schedule.copy(courses=schedule.courses.map { it.copy(source="") })
+        val baseline=if(withoutSource(legacy.baseline)==withoutSource(current.schedule))current.schedule else legacy.baseline
+        return current.copy(pendingAcademic=PendingAcademicUpdate(legacy.id,legacy.raw,baseline,java.time.Instant.now().toString(),legacy.confirmedDate))
+    }
     fun selectDate(date: LocalDate) { require(date.year in 1900..9999);if(firstMonday(date.toString())!=firstMonday(selectedDate.toString()))layout.exit();selectedDate=date;saved["date"]=date.toString() }
     fun moveDate(days: Long) { runCatching { selectDate(selectedDate.plusDays(days)) }.onFailure { message("已到可选日期边界") } }
     fun select(tab: MainTab) {
@@ -315,10 +319,21 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     }
     fun requestDiscardAcademic(leave: Boolean=false) { if(!busy && !academicBusy) { leaveAfterDiscard=leave;discardAcademic=true } }
     fun confirmDiscardAcademic() {
-        if(!busy && !academicBusy) {
-            val id=academicDraft?.id
-            clearAcademicDraft();discardAcademic=false;if(leaveAfterDiscard)back()
-            viewModelScope.launch { runCatching { repository.update { if(it.pendingAcademic?.id==id)it.copy(pendingAcademic=null,academicCheck=AcademicCheckState("dismissed",java.time.Instant.now().toString(),"已放弃本次待确认更新")) else it } }.onFailure { error="待确认记录未能移除，请重试；课表保留" } }
+        val id=academicDraft?.id ?: return
+        if(busy || academicBusy)return
+        val leave=leaveAfterDiscard
+        academicBusy=true
+        viewModelScope.launch {
+            try {
+                repository.update {
+                    if(it.pendingAcademic?.id==id)it.copy(pendingAcademic=null,academicCheck=AcademicCheckState("dismissed",java.time.Instant.now().toString(),"已放弃本次待确认更新"))
+                    else it
+                }
+                clearAcademicDraft()
+                if(leave && pages.lastOrNull()==NativePage.IMPORT)popPage()
+            } catch(cancelled: CancellationException) { throw cancelled }
+            catch(failure: Exception) { error="待确认记录未能移除，请重试；课表保留" }
+            finally { discardAcademic=false;academicBusy=false }
         }
     }
     fun openAcademicUpdate() {
