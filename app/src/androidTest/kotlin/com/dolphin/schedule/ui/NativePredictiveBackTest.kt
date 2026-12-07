@@ -1,9 +1,14 @@
 package com.dolphin.schedule.ui
 
 import android.os.Build
+import android.view.KeyEvent
 import android.view.inspector.WindowInspector
 import androidx.activity.BackEventCompat
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -18,6 +23,7 @@ import org.junit.Assert.*
 import org.junit.rules.ExternalResource
 import java.io.File
 
+@OptIn(ExperimentalTestApi::class)
 class NativePredictiveBackTest {
     @get:Rule(order=0) val emulatorOnly=object: ExternalResource() {
         override fun before() {
@@ -25,7 +31,10 @@ class NativePredictiveBackTest {
             check(Build.HARDWARE in listOf("ranchu","goldfish") && Build.MODEL.startsWith("sdk_"))
         }
     }
-    @get:Rule(order=1) val compose=createAndroidComposeRule<NativeActivity>()
+    private val motionScale=object: MotionDurationScale {
+        override var scaleFactor by mutableFloatStateOf(1f)
+    }
+    @get:Rule(order=1) val compose=createAndroidComposeRule<NativeActivity>(effectContext=motionScale)
     private lateinit var model: DolphinViewModel
     private lateinit var repository: NativeRepository
     private lateinit var original: AppData
@@ -57,12 +66,18 @@ class NativePredictiveBackTest {
         val baseline=(repository.state.value as RepositoryState.Ready).snapshot.data
         val width=compose.onNodeWithTag("page-content").fetchSemanticsNode().boundsInRoot.width
         startGesture(.65f)
-        assertTrue(compose.onNodeWithTag("page-content").fetchSemanticsNode().boundsInRoot.width<width)
+        val draggedWidth=compose.onNodeWithTag("page-content").fetchSemanticsNode().boundsInRoot.width
+        assertTrue(draggedWidth<width)
         val image=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
         File(compose.activity.cacheDir,"predictive-back-progress.png").outputStream().use {
             image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
         }
         image.recycle()
+        compose.runOnUiThread {
+            dispatcher().dispatchOnBackProgressed(BackEventCompat(70f,600f,.2f,BackEventCompat.EDGE_LEFT))
+        }
+        val reversedWidth=compose.onNodeWithTag("page-content").fetchSemanticsNode().boundsInRoot.width
+        assertTrue(reversedWidth>draggedWidth && reversedWidth<width)
         assertEquals(2,model.pages.size)
         compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
         compose.waitForIdle()
@@ -86,8 +101,27 @@ class NativePredictiveBackTest {
         startGesture(.85f)
         compose.runOnUiThread { dispatcher().onBackPressed() }
         compose.onNodeWithText("放弃这次修改？").assertIsDisplayed()
-        compose.onNodeWithText("继续编辑").performClick()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithText("放弃这次修改？").assertDoesNotExist()
         compose.onNodeWithText("预测返回草稿").assertExists()
         assertEquals(baseline,(repository.state.value as RepositoryState.Ready).snapshot.data)
+    }
+
+    @Test fun disabledMotionHidesGestureTransformAndStillCommitsOnlyOnePage() {
+        compose.runOnUiThread { model.open(NativePage.APPEARANCE);model.open(NativePage.SAFE_AREA) }
+        val page=compose.onNodeWithTag("page-content")
+        val width=page.fetchSemanticsNode().boundsInRoot.width
+        startGesture(.65f)
+        assertTrue(page.fetchSemanticsNode().boundsInRoot.width<width)
+
+        compose.runOnUiThread { motionScale.scaleFactor=0f }
+        assertEquals(width,page.fetchSemanticsNode().boundsInRoot.width,1f)
+        compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
+        compose.runOnIdle { assertEquals(NativePage.SAFE_AREA,model.pages.last()) }
+
+        startGesture(.75f,BackEventCompat.EDGE_RIGHT)
+        assertEquals(width,page.fetchSemanticsNode().boundsInRoot.width,1f)
+        compose.runOnUiThread { dispatcher().onBackPressed() }
+        compose.runOnIdle { assertEquals(listOf(NativePage.APPEARANCE),model.pages.toList()) }
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -24,6 +25,8 @@ internal fun rememberPredictivePageBack(enabled: Boolean,route: Any?,reduced: Bo
     val latestRoute by rememberUpdatedState(route)
     val latestEnabled by rememberUpdatedState(enabled)
     val scope=rememberCoroutineScope()
+    val animate = !reduced && scope.coroutineContext[MotionDurationScale]?.scaleFactor != 0f
+    val latestAnimate by rememberUpdatedState(animate)
     var settling by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(route,enabled) {
         settling?.cancel();progress.snapTo(0f)
@@ -38,7 +41,7 @@ internal fun rememberPredictivePageBack(enabled: Boolean,route: Any?,reduced: Bo
                 edge=event.swipeEdge
                 progress.snapTo(event.progress.coerceIn(0f,1f))
             }
-            if(receivedProgress && !reduced) {
+            if(receivedProgress && latestAnimate) {
                 val remaining=((1f-progress.value)*DolphinMotion.BACK_COMPLETE).toInt()
                 progress.animateTo(1f,tween(remaining,easing=DolphinMotion.standard))
             }
@@ -47,7 +50,7 @@ internal fun rememberPredictivePageBack(enabled: Boolean,route: Any?,reduced: Bo
         } catch(cancelled: CancellationException) {
             settling=scope.launch {
                 if(latestEnabled && latestRoute==origin) {
-                    progress.animateTo(0f,tween(if(reduced)0 else DolphinMotion.BACK_RESTORE,easing=DolphinMotion.standard))
+                    progress.animateTo(0f,tween(if(latestAnimate)DolphinMotion.BACK_RESTORE else 0,easing=DolphinMotion.standard))
                 }
             }
             throw cancelled
@@ -55,7 +58,7 @@ internal fun rememberPredictivePageBack(enabled: Boolean,route: Any?,reduced: Bo
     }
     val distance=with(LocalDensity.current) { 16.dp.toPx() }
     return Modifier.graphicsLayer {
-        val value=if(reduced)0f else progress.value
+        val value=if(animate)progress.value else 0f
         scaleX=1f-.08f*value;scaleY=scaleX
         translationX=distance*value*if(edge==0)1f else -1f
         transformOrigin=TransformOrigin(if(edge==0)1f else 0f,.5f)
