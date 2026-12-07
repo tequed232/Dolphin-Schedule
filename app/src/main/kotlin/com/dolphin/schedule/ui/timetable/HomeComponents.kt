@@ -40,11 +40,12 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
     val date=model.selectedDate
     val week=weekOf(date,data.schedule.term.startDate)
     val currentWeek=weekOf(LocalDate.now(),data.schedule.term.startDate)==week
+    val browsingEnabled=!weekly || model.layout.selectedId==null
     val colors=MaterialTheme.colorScheme
     Surface(color=if(weekly)colors.surface else androidx.compose.ui.graphics.Color.Transparent,shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth().testTag("home-header")) {
         Column(Modifier.padding(if(weekly)8.dp else 0.dp),verticalArrangement=Arrangement.spacedBy(if(weekly)0.dp else 4.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick={calendar=true},modifier=Modifier.weight(1f).semantics { contentDescription="打开月历" },shape=RoundedCornerShape(0.dp),contentPadding=PaddingValues(vertical=6.dp),colors=ButtonDefaults.textButtonColors(contentColor=colors.onSurface)) {
+                TextButton(onClick={calendar=true},enabled=browsingEnabled,modifier=Modifier.weight(1f).semantics { contentDescription="打开月历" },shape=RoundedCornerShape(0.dp),contentPadding=PaddingValues(vertical=6.dp),colors=ButtonDefaults.textButtonColors(contentColor=colors.onSurface)) {
                     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             if(!weekly)Image(
@@ -60,22 +61,18 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
                         }
                     }
                 }
-                HeaderAction("添加课程",HomeIcon.ADD,!weekly) { model.startEdit(data) }
-                HeaderAction("导入课表",HomeIcon.IMPORT,!weekly) { model.open(NativePage.IMPORT) }
+                HeaderAction("添加课程",HomeIcon.ADD,!weekly,browsingEnabled) { model.startEdit(data) }
+                HeaderAction("导入课表",HomeIcon.IMPORT,!weekly,browsingEnabled) { model.open(NativePage.IMPORT) }
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                TextButton(onClick={model.open(NativePage.MANAGE)},modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)) {
+                TextButton(onClick={model.open(NativePage.MANAGE)},enabled=browsingEnabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         HomeSymbol(HomeIcon.CALENDAR,Modifier.size(18.dp));Text("课表管理",style=MaterialTheme.typography.labelLarge)
                     }
                 }
-                IconButton(onClick={model.moveDate(-7)},modifier=Modifier.semantics { contentDescription="上一周" }) { HomeSymbol(HomeIcon.BACK) }
-                TextButton(onClick={model.selectDate(LocalDate.now())},contentPadding=PaddingValues(horizontal=6.dp),modifier=Modifier.semantics { contentDescription="回到今天" }) { Text(if(currentWeek)"本周" else "回到今天",style=MaterialTheme.typography.labelLarge) }
-                IconButton(onClick={model.moveDate(7)},modifier=Modifier.semantics { contentDescription="下一周" }) { HomeSymbol(HomeIcon.NEXT) }
-            }
-            if(weekly && model.layout.selectedId!=null)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text("拖动课程或上下把手；点空白或返回退出。",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                TextButton(onClick={model.layout.exit()},modifier=Modifier.testTag("layout-done")) { Text("完成") }
+                IconButton(onClick={model.moveDate(-7)},enabled=browsingEnabled,modifier=Modifier.semantics { contentDescription="上一周" }) { HomeSymbol(HomeIcon.BACK) }
+                TextButton(onClick={model.selectDate(LocalDate.now())},enabled=browsingEnabled,contentPadding=PaddingValues(horizontal=6.dp),modifier=Modifier.semantics { contentDescription="回到今天" }) { Text(if(currentWeek)"本周" else "回到今天",style=MaterialTheme.typography.labelLarge) }
+                IconButton(onClick={model.moveDate(7)},enabled=browsingEnabled,modifier=Modifier.semantics { contentDescription="下一周" }) { HomeSymbol(HomeIcon.NEXT) }
             }
         }
     }
@@ -86,8 +83,8 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
 }
 
 @Composable
-private fun HeaderAction(label: String,icon: HomeIcon,circular: Boolean,onClick: ()->Unit) {
-    Surface(onClick=onClick,modifier=Modifier.size(48.dp).semantics { contentDescription=label },shape=CircleShape,color=if(circular)MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,contentColor=MaterialTheme.colorScheme.primary) {
+private fun HeaderAction(label: String,icon: HomeIcon,circular: Boolean,enabled: Boolean,onClick: ()->Unit) {
+    Surface(onClick=onClick,enabled=enabled,modifier=Modifier.size(48.dp).semantics { contentDescription=label },shape=CircleShape,color=if(circular)MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,contentColor=if(enabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha=.38f)) {
         Box(contentAlignment=Alignment.Center) { HomeSymbol(icon,Modifier.size(24.dp)) }
     }
 }

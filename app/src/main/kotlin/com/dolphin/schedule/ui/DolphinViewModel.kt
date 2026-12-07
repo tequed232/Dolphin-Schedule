@@ -49,7 +49,7 @@ enum class NativePage(val title: String) {
     HOME("主页显示"),APPEARANCE("外观"),BACKGROUND("背景图片"),SAFE_AREA("屏幕安全区"),NOTIFICATIONS("实时通知"),
     NAVIGATION("导航与学校"),UPDATES("应用更新"),DATA("数据与备份"),ABOUT("关于")
 }
-data class EditPlan(val original: Course?,val baseline: Schedule,val seed: Course,val inline: Boolean=false)
+data class EditPlan(val original: Course?,val baseline: Schedule,val seed: Course,val inline: Boolean=false,val layoutFields: Boolean=false)
 class CourseCollision(val course: Course,val collisions: List<Course>): IllegalArgumentException("课程时间冲突")
 
 class DolphinViewModel(application: Application,private val saved: SavedStateHandle): AndroidViewModel(application) {
@@ -200,8 +200,18 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
         saved["edit"]=JSONObject().put("base",AppDataCodec.encodeSchedule(baseline)).put("seed",AppDataCodec.encodeSchedule(baseline.copy(courses=listOf(seed)))).put("inline",inline).toString()
     }
     fun cancelEdit() { if(!busy){edit=null;collision=null;saved.remove<String>("edit")} }
+    fun editLayoutFields() {
+        val draft=layout.draft ?: return
+        if(busy || layout.busy || layout.dragEdge!=null)return
+        edit=EditPlan(draft.original,draft.baseline,draft.next,inline=true,layoutFields=true)
+    }
     fun saveCourse(course: Course,allowConflict: Boolean=false) {
         val plan=edit ?: return
+        if(plan.layoutFields) {
+            require(layout.updateFields(course)) { "课程草稿已关闭，请重新编辑" }
+            cancelEdit()
+            return
+        }
         change("课程已保存",after={cancelEdit()}) { data ->
             val original=data.schedule.courses.find { it.id==course.id }
             require(original==plan.original && data.schedule.term==plan.baseline.term && data.schedule.periods==plan.baseline.periods) { "课程或作息已变化，请保留草稿并重新核对" }

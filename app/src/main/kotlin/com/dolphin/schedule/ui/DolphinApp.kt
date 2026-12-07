@@ -1,6 +1,8 @@
 package com.dolphin.schedule.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -20,6 +22,7 @@ import com.dolphin.schedule.domain.homeCourse
 import com.dolphin.schedule.ui.appearance.SavedBackground
 import com.dolphin.schedule.ui.books.NativeBookEditor
 import com.dolphin.schedule.ui.common.DolphinTheme
+import com.dolphin.schedule.ui.common.DolphinMotion
 import com.dolphin.schedule.ui.common.SystemBarAppearance
 import com.dolphin.schedule.ui.common.dolphinInsets
 import com.dolphin.schedule.ui.common.observeDolphinPerformance
@@ -38,6 +41,7 @@ import com.dolphin.schedule.ui.timetable.CourseEditor
 import com.dolphin.schedule.ui.timetable.HomeIcon
 import com.dolphin.schedule.ui.timetable.HomeSymbol
 import com.dolphin.schedule.ui.timetable.LayoutDialogs
+import com.dolphin.schedule.ui.timetable.LayoutEditToolbar
 import com.dolphin.schedule.ui.timetable.NativeDayScreen
 import com.dolphin.schedule.ui.timetable.NativeSearchScreen
 import com.dolphin.schedule.ui.timetable.NativeWeekScreen
@@ -64,11 +68,11 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             val safeInsets=dolphinInsets(preferences)
             val safeBottom=with(LocalDensity.current) { safeInsets.getBottom(this).toDp() }
             val keyboard=WindowInsets.ime.getBottom(LocalDensity.current)>0
+            val layoutEditing=page==null && model.tab==MainTab.GRID && model.layout.selectedId!=null
             val predictiveBack=rememberPredictivePageBack(
-                enabled=page!=null && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
-                route=page,reduced=performance.reduced,
-            ) { model.back() }
-            BackHandler(enabled=page==null && model.layout.selectedId!=null && model.edit==null && model.detailId==null && model.periodEdit==null) { model.layout.exit() }
+                enabled=(page!=null || layoutEditing) && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
+                route=page ?: model.layout.selectedId,reduced=performance.reduced,
+            ) { if(layoutEditing)model.layout.requestExit() else model.back() }
             BackHandler(enabled=model.showGuide) { model.finishGuide() }
             val performanceObserver=if(data?.background!=null && preferences.backgroundEnabled)Modifier.observeDolphinPerformance(performance) else Modifier
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(performanceObserver)) {
@@ -102,7 +106,15 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                     MainTab.SETTINGS -> NativeSettingsScreen(value,model,72.dp+safeBottom)
                                 } }
                             }
-                            if(!welcome && page==null && !keyboard && !model.books.open)CapsuleNavigation(model.tab,model::select,Modifier.align(Alignment.BottomCenter).padding(start=16.dp,end=16.dp,top=8.dp,bottom=8.dp+safeBottom).widthIn(max=320.dp).fillMaxWidth(),reduced=performance.reduced)
+                            if(!welcome && page==null && !keyboard && !model.books.open)Crossfade(
+                                targetState=layoutEditing,
+                                modifier=Modifier.align(Alignment.BottomCenter).padding(start=16.dp,end=16.dp,top=8.dp,bottom=8.dp+safeBottom).widthIn(max=320.dp).fillMaxWidth(),
+                                animationSpec=tween(if(performance.reduced)0 else DolphinMotion.SELECTION),
+                                label="课表编辑工具栏",
+                            ) { editing ->
+                                if(editing)LayoutEditToolbar(model.layout,model::editLayoutFields)
+                                else CapsuleNavigation(model.tab,{ if(!layoutEditing)model.select(it) },Modifier.fillMaxWidth(),reduced=performance.reduced)
+                            }
                             if(!welcome && page==null && !keyboard && model.tab in listOf(MainTab.LIST,MainTab.GRID) && value.settings.showNavigation && model.layout.selectedId==null) {
                                 val now=rememberTimetableNow()
                                 homeCourse(value.schedule,model.selectedDate,now)?.let { next ->

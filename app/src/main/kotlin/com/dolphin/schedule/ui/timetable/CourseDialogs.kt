@@ -104,7 +104,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                         validateSchedule(data.schedule.copy(courses=listOf(updated)))
                         fieldError=null;model.saveCourse(updated)
                     }.onFailure { fieldError=it.message ?: "请检查课程信息" }
-                }) { Text(if(model.busy)"保存中" else "保存") }
+                }) { Text(if(model.busy)"保存中" else if(plan.layoutFields)"应用" else "保存") }
             } },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -113,6 +113,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                     OutlinedTextField(teacher,{teacher=it.take(500)},Modifier.weight(1f),label={Text("教师")},singleLine=true,shape=RoundedCornerShape(16.dp))
                     OutlinedTextField(room,{room=it.take(500)},Modifier.weight(1f),label={Text("教室")},singleLine=true,shape=RoundedCornerShape(16.dp))
                 }
+                if(!plan.layoutFields) {
                 Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
                     Row(Modifier.padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("指定日期",style=MaterialTheme.typography.titleSmall);Text("只在选定的一天上课",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) };Switch(checked=temporary,onCheckedChange={temporary=it}) }
                 }
@@ -133,6 +134,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     PeriodMenu("开始节次",start,data.schedule,Modifier.weight(1f)) { start=it;if(end<it)end=it }
                     PeriodMenu("结束节次",end,data.schedule,Modifier.weight(1f)) { end=it;if(start>it)start=it }
+                }
                 }
                 Text("课程颜色",style=MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { COURSE_COLORS.forEachIndexed { index,value ->

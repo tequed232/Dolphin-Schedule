@@ -14,6 +14,7 @@ import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.MainTab
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.rules.ExternalResource
@@ -108,6 +109,10 @@ class NativeLayoutTest {
         val before=moving()
         val width=card().fetchSemanticsNode().boundsInRoot.width
         moveGesture(width+pixels(4f),-pixels(rows()[0].height))
+        assertEquals(before,moving())
+        assertEquals(monday,model.selectedDate)
+        assertEquals(before.copy(day=2,start=1,end=2),model.layout.draft?.next)
+        compose.onNodeWithTag("layout-done").performClick()
         saved { moving().day==2 && moving().start==1 }
         assertEquals(before.copy(day=2,start=1,end=2),moving())
         compose.activityRule.scenario.recreate()
@@ -120,9 +125,12 @@ class NativeLayoutTest {
         val before=moving()
         card().performTouchInput { longClick() }
         compose.onNodeWithTag("layout-end").performTouchInput { swipe(center,center+Offset(0f,pixels(rows()[2].height)),300) }
-        saved { moving().end==4 }
-        assertEquals(before.copy(end=4),moving())
+        assertEquals(before,moving())
+        assertEquals(before.copy(end=4),model.layout.draft?.next)
         compose.onNodeWithTag("layout-start").performTouchInput { swipe(center,center-Offset(0f,pixels(rows()[0].height)),300) }
+        assertEquals(before,moving())
+        assertEquals(before.copy(start=1,end=4),model.layout.draft?.next)
+        compose.onNodeWithTag("layout-done").performClick()
         saved { moving().start==1 }
         assertEquals(before.copy(start=1,end=4),moving())
     }
@@ -131,21 +139,83 @@ class NativeLayoutTest {
         val before=moving()
         val width=card().fetchSemanticsNode().boundsInRoot.width
         moveGesture(width+pixels(4f),pixels(rows()[1].height))
+        compose.onNodeWithText("调整后与其他课程重叠").assertDoesNotExist()
+        compose.onNodeWithTag("layout-done").performClick()
         compose.onNodeWithText("调整后与其他课程重叠").assertIsDisplayed()
         assertEquals(before,moving())
         compose.onNodeWithText("取消调整").performClick()
         assertEquals(before,moving())
-        moveGesture(width+pixels(4f),pixels(rows()[1].height))
+        compose.onNodeWithTag("layout-done").performClick()
         compose.onNodeWithText("仍然保存").performClick()
         saved { moving().day==2 && moving().start==3 }
         assertEquals(before.copy(day=2,start=3,end=4),moving())
         val latest=data().schedule
         compose.runOnIdle { model.layout.begin(latest,moving(),monday.plusDays(1),LayoutEdge.MOVE);model.layout.preview(1,0f,rows()) }
         runBlocking { repository.update { it.copy(schedule=it.schedule.copy(courses=it.schedule.courses.map { c -> if(c.id=="move")c.copy(notes="另一处已修改") else c })) } }
-        compose.runOnIdle { model.layout.finish() }
+        compose.runOnIdle { model.layout.finishGesture();model.layout.commit() }
         compose.onNodeWithText("位置未保存").assertIsDisplayed()
         assertEquals(2,moving().day)
         assertEquals("另一处已修改",moving().notes)
+    }
+
+    @Test fun backKeepsStagedMoveUntilDiscardIsConfirmed() {
+        val before=moving()
+        moveGesture(y=-pixels(rows()[0].height))
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("放弃平铺课表的修改？").assertIsDisplayed()
+        assertEquals(before,moving())
+        compose.onNodeWithText("继续编辑").performClick()
+        assertEquals(before.copy(start=1,end=2),model.layout.draft?.next)
+        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithTag("layout-done").assertDoesNotExist()
+        assertEquals(before,moving())
+    }
+
+    @Test fun emptyGridPeriodStagesTemporaryCourseWithHandlesAndFields() {
+        val before=data().schedule
+        val day=compose.onNodeWithText("周三").fetchSemanticsNode().boundsInRoot.center.x
+        val period=compose.onNodeWithTag("period-0").fetchSemanticsNode().boundsInRoot.center.y
+        compose.onRoot().performTouchInput { longClick(Offset(day,period)) }
+        compose.onNodeWithText("临时课程草稿").assertIsDisplayed()
+        compose.onNodeWithTag("layout-end").assertIsDisplayed()
+        assertEquals(before,data().schedule)
+        compose.onNodeWithText("删除").performClick()
+        compose.onNodeWithText("临时课程草稿").assertDoesNotExist()
+        assertEquals(before,data().schedule)
+        compose.onRoot().performTouchInput { longClick(Offset(day,period)) }
+        compose.onNodeWithText("编辑字段").performClick()
+        compose.onNodeWithTag("inline-course-editor").assertIsDisplayed()
+        compose.onNodeWithText("课程名称").performTextInput("平铺临时课程")
+        compose.onNodeWithText("应用").performClick()
+        compose.onNodeWithText("平铺临时课程").assertIsDisplayed()
+        assertEquals(before,data().schedule)
+        compose.onNodeWithTag("layout-end").performTouchInput { swipe(center,center+Offset(0f,pixels(rows()[1].height)),300) }
+        val capture=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        if(capture!=null)try {
+            File(compose.activity.cacheDir,"grid-temporary-draft.png").outputStream().use {
+                capture.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
+            }
+        } finally { capture.recycle() }
+        compose.onNodeWithTag("layout-done").performClick()
+        saved { data().schedule.courses.any { it.name=="平铺临时课程" } }
+        val course=data().schedule.courses.single { it.name=="平铺临时课程" }
+        assertEquals(monday.plusDays(2).toString(),course.specificDate)
+        assertEquals(1,course.start)
+        assertEquals(2,course.end)
+        assertTrue(course.temporary)
+    }
+
+    @Test fun deletingSavedCourseRequiresConfirmation() {
+        val before=data().schedule
+        card().performTouchInput { longClick() }
+        compose.onNodeWithText("删除").performClick()
+        compose.onNodeWithText("删除这门课程？").assertIsDisplayed()
+        assertEquals(before,data().schedule)
+        compose.onNodeWithText("取消删除").performClick()
+        compose.onNodeWithText("删除").performClick()
+        compose.onNodeWithText("确认删除").performClick()
+        saved { data().schedule.courses.none { it.id=="move" } }
+        assertEquals(before.courses.filterNot { it.id=="move" },data().schedule.courses)
     }
 
     @Test fun ordinaryCourseSwipeBrowsesWeekWithoutMovingCourse() {

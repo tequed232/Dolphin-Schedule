@@ -146,7 +146,8 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
         val active=gesture.active ?: run {
             val horizontal=scrolls[pager.currentPage]
             val interior=horizontal!=null && (if(delta<0f)horizontal.canScrollForward else horizontal.canScrollBackward)
-            WeekBrowseGesture.Active(pager.currentPage,horizontal,!interior || abs(pager.currentPageOffsetFraction)>.001f).also { gesture.active=it }
+            val canChangeWeek=currentModel.layout.selectedId==null
+            WeekBrowseGesture.Active(pager.currentPage,horizontal,canChangeWeek && (!interior || abs(pager.currentPageOffsetFraction)>.001f)).also { gesture.active=it }
         }
         if(active.pages) {
             val size=pager.layoutInfo.pageSize.toFloat()
@@ -186,7 +187,7 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
                     Surface(Modifier.width(52.dp).height(56.dp).padding(2.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) { Box(contentAlignment=Alignment.Center) { Text("${monday.monthValue}月",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) } }
                     Row(Modifier.horizontalScroll(horizontal,enabled=false).testTag("week-days-$monday")) { days.forEach { date ->
                         val selectedDate=date==model.selectedDate
-                        Column(Modifier.width(columnWidth).heightIn(min=48.dp).clickable { model.selectDate(date) }.semantics { selected=selectedDate },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)) {
+                        Column(Modifier.width(columnWidth).heightIn(min=48.dp).clickable(enabled=model.layout.selectedId==null) { model.selectDate(date) }.semantics { selected=selectedDate },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)) {
                             Text(WeekNames[date.dayOfWeek.value-1],style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             Surface(modifier=Modifier.heightIn(min=28.dp).widthIn(min=32.dp),color=if(selectedDate)MaterialTheme.colorScheme.primary else Color.Transparent,contentColor=if(selectedDate)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,shape=RoundedCornerShape(11.dp)) {
                                 Box(contentAlignment=Alignment.Center) { Text(date.dayOfMonth.toString(),fontWeight=FontWeight.Bold,fontSize=20.sp) }
