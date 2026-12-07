@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dolphin.schedule.NativeActivity
@@ -93,6 +95,16 @@ class NativePredictiveBackTest {
         val baseline=(repository.state.value as RepositoryState.Ready).snapshot.data
         compose.runOnUiThread { model.startEdit(baseline) }
         compose.onNodeWithText("课程名称").performTextInput("预测返回草稿")
+        val editorWindow=compose.runOnUiThread {
+            WindowInspector.getGlobalWindowViews().last { it.hasWindowFocus() }.also { view ->
+                ViewCompat.getWindowInsetsController(view)?.hide(WindowInsetsCompat.Type.ime())
+            }
+        }
+        compose.waitUntil(5_000) {
+            compose.runOnUiThread {
+                ViewCompat.getRootWindowInsets(editorWindow)?.isVisible(WindowInsetsCompat.Type.ime())==false
+            }
+        }
         startGesture(.55f)
         compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
         compose.waitForIdle()
@@ -100,9 +112,17 @@ class NativePredictiveBackTest {
         compose.onNodeWithText("预测返回草稿").assertExists()
         startGesture(.85f)
         compose.runOnUiThread { dispatcher().onBackPressed() }
-        compose.onNodeWithText("放弃这次修改？").assertIsDisplayed()
+        val discardTitle="放弃这次修改？"
+        compose.onNodeWithText(discardTitle).assertIsDisplayed()
+        compose.waitUntil(5_000) {
+            compose.runOnUiThread {
+                WindowInspector.getGlobalWindowViews().any { view ->
+                    view!==editorWindow && view!==compose.activity.window.decorView && view.hasWindowFocus()
+                }
+            }
+        }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        compose.onNodeWithText("放弃这次修改？").assertDoesNotExist()
+        compose.waitUntilDoesNotExist(hasText(discardTitle),5_000)
         compose.onNodeWithText("预测返回草稿").assertExists()
         assertEquals(baseline,(repository.state.value as RepositoryState.Ready).snapshot.data)
     }

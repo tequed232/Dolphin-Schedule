@@ -31,7 +31,7 @@ fun parseOfficialRelease(raw: String): ReleaseInfo {
         val url=asset.optString("browser_download_url")
         name.length in 1..160 && name.endsWith(".apk",true) && !name.contains("debug",true) &&
             name.none { it=='/' || it=='\\' || it.isISOControl() } &&
-            trustedGithubAsset(url,version)
+            trustedGithubAsset(url,version,name)
     }
     val universal=candidates.filter { it.optString("name").contains("universal",true) }
     val selected=universal.singleOrNull() ?: candidates.singleOrNull()
@@ -45,10 +45,10 @@ private fun trustedGithubUrl(value: String,path: String): Boolean=runCatching {
         uri.rawQuery==null && uri.rawFragment==null && uri.rawPath==path
 }.getOrDefault(false)
 
-private fun trustedGithubAsset(value: String,version: String): Boolean=runCatching {
+private fun trustedGithubAsset(value: String,version: String,assetName: String): Boolean=runCatching {
     val uri=URI(value)
     val prefix="/tequed232/Dolphin-Schedule/releases/download/$version/"
     val name=uri.rawPath?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix).orEmpty()
-    trustedGithubUrl(value,prefix+name) && name.isNotBlank() && '/' !in name && '\\' !in name &&
+    trustedGithubUrl(value,prefix+name) && uri.path==prefix+assetName && '/' !in name && '\\' !in name &&
         name !in listOf(".","..") && !Regex("%(2f|5c|2e)",RegexOption.IGNORE_CASE).containsMatchIn(name)
 }.getOrDefault(false)

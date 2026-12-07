@@ -160,10 +160,11 @@ class NativeJourneyTest {
         assertEquals(listOf("去16栋203号教室","我到了"),notice.actions.map { it.title.toString() })
         assertFalse(notice.extras.toString().contains("课前提醒"))
         notice.actions[1].actionIntent.send()
-        compose.waitUntil(5_000) { !Notifications.journeyActive(context) }
-        assertFalse(JourneyState.preferences(context).contains("activeJourney"))
-        assertFalse(JourneyState.preferences(context).contains("journeyToken"))
-        assertTrue(manager.activeNotifications.none { it.id in listOf(10,11,12,99) })
+        val preferences=JourneyState.preferences(context)
+        compose.waitUntil(5_000) {
+            manager.activeNotifications.none { it.id in listOf(10,11,12,99) } &&
+                !preferences.contains("activeJourney") && !preferences.contains("journeyToken")
+        }
     }
     @Test fun notificationMapActionUsesNativeLauncherAndRetiredActionCannotOpenAnotherJourney() {
         val oldToken=post();val retired=active().actions[0].actionIntent

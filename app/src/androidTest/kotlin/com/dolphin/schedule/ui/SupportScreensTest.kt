@@ -1,5 +1,8 @@
 package com.dolphin.schedule.ui
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.foundation.layout.Box
@@ -19,6 +22,7 @@ import com.dolphin.schedule.ui.support.NativeUpdateScreen
 import com.dolphin.schedule.ui.support.NativeWelcomeScreen
 import com.dolphin.schedule.ui.support.SupportController
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.*
 import org.junit.*
 import org.junit.Assert.*
@@ -80,7 +84,11 @@ class SupportScreensTest {
 
     @Test fun updatePageAutomaticallyChecksOnceAndSupportsExplicitRetry() {
         var calls=0
-        val controller=SupportController(scope,"1.5.5") { calls++;ReleaseInfo("v1.6.0","原生版本","合成更新说明","$RELEASES_URL/tag/v1.6.0","") }
+        val controller=SupportController(scope,"1.5.5") {
+            calls++
+            if(calls==2)error("合成网络失败")
+            ReleaseInfo("v1.6.0","原生版本","合成更新说明","$RELEASES_URL/tag/v1.6.0","")
+        }
         compose.setContent { SupportHost { NativeUpdateScreen(controller) } }
         compose.waitUntil(5_000) { controller.checked && !controller.busy }
         compose.onNodeWithTag("update-status").assertTextEquals("发现新版本 v1.6.0")
@@ -88,7 +96,46 @@ class SupportScreensTest {
         compose.onNodeWithTag("update-notes").performScrollTo().assertTextEquals("合成更新说明")
         compose.onNodeWithTag("update-check").performScrollTo().performClick()
         compose.waitUntil(5_000) { calls==2 && !controller.busy }
-        compose.runOnIdle { assertEquals(2,calls) }
+        compose.onNodeWithTag("update-status").assertTextEquals("暂时无法检查更新")
+        compose.onNodeWithTag("update-error").assertTextEquals("合成网络失败")
+        compose.onNodeWithTag("update-notes").performScrollTo().assertTextEquals("合成更新说明")
+        compose.onNodeWithTag("update-check").performScrollTo().performClick()
+        compose.waitUntil(5_000) { calls==3 && !controller.busy }
+        compose.onNodeWithTag("update-status").assertTextEquals("发现新版本 v1.6.0")
+        compose.onNodeWithTag("update-error").assertDoesNotExist()
+    }
+
+    @Test fun updateDownloadHandsOffOfficialApkAndFallsBackToTheVersionPage() {
+        val page="$RELEASES_URL/tag/v1.6.0"
+        val apk="$RELEASES_URL/download/v1.6.0/Dolphin-universal.apk"
+        val release=ReleaseInfo("v1.6.0","原生版本","合成更新说明",page,"",apk,"Dolphin-universal.apk")
+        var calls=0
+        val controller=SupportController(scope,"1.5.5") {
+            if(calls++==0)release else release.copy(assetUrl=null,assetName=null)
+        }
+        val opened=CopyOnWriteArrayList<Intent>()
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val monitor=object: Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if(intent.action!=Intent.ACTION_VIEW)return null
+                opened+=Intent(intent)
+                return Instrumentation.ActivityResult(Activity.RESULT_OK,null)
+            }
+        }
+        instrumentation.addMonitor(monitor)
+        try {
+            compose.setContent { SupportHost { NativeUpdateScreen(controller) } }
+            compose.waitUntil(5_000) { controller.checked && !controller.busy }
+            val button=compose.onNodeWithTag("update-download")
+            button.performScrollTo().assertTextEquals("在浏览器下载安装包").performClick()
+            compose.waitUntil(5_000) { opened.size==1 }
+            compose.onNodeWithTag("update-check").performScrollTo().performClick()
+            compose.waitUntil(5_000) { calls==2 && !controller.busy }
+            button.performScrollTo().assertTextEquals("前往版本页面下载").performClick()
+            compose.waitUntil(5_000) { opened.size==2 }
+            assertEquals(listOf(apk,page),opened.map { it.dataString })
+            assertTrue(opened.all { it.flags and Intent.FLAG_ACTIVITY_NEW_TASK!=0 })
+        } finally { instrumentation.removeMonitor(monitor) }
     }
 
     /** 独立组件也使用正式入口提供的系统安全区，避免测试把点击落到系统导航栏。 */
