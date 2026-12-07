@@ -177,18 +177,25 @@ class NativeAppearanceTest {
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
         }
         compose.waitUntil(15_000) { imageNode()!=null }
+        automation.waitForIdle(250,5_000)
         val bounds=android.graphics.Rect().also { imageNode()!!.getBoundsInScreen(it) }
         assertFalse(bounds.isEmpty)
-        val down=android.os.SystemClock.uptimeMillis()
-        for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
-            val tap=android.view.MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),action,bounds.exactCenterX(),bounds.exactCenterY(),0)
-            try {
-                tap.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
-                assertTrue(automation.injectInputEvent(tap,true))
-            } finally { tap.recycle() }
+        // DocumentsUI 的 GridView 项不公开单项点击动作，使用系统触控路径。
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}")
+        ).use { it.readBytes() }
+        try {
+            compose.waitUntil(15_000) { !model.background.busy }
+        } catch(timeout: ComposeTimeoutException) {
+            automation.takeScreenshot()?.let { bitmap ->
+                File(context.cacheDir,"background-picker-failure.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
+                bitmap.recycle()
+            }
+            throw timeout
         }
-        compose.waitUntil(15_000) { !model.background.busy && data().background?.name==name }
-        assertNull(model.background.error);assertTrue(data().settings.backgroundEnabled)
+        assertNull(model.background.error)
+        assertEquals(name,data().background?.name)
+        assertTrue(data().settings.backgroundEnabled)
         assertEquals(before.schedule,data().schedule);assertEquals(before.books,data().books)
         assertEquals(400,data().background?.sourceWidth);assertEquals(800,data().background?.sourceHeight)
     }
