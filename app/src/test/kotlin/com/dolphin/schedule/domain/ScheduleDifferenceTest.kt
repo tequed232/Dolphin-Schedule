@@ -50,7 +50,7 @@ class ScheduleDifferenceTest {
         val after=old.copy(term=old.term.copy(startDate="2026-09-07",weeks=21),periods=listOf(Period("08:10","08:50","上午1",RestTime("课间","08:50","09:00"))))
         val diff=compareSchedules(old,after)
         assertTrue(diff.dateChanged);assertTrue(diff.weeksChanged);assertTrue(diff.timesChanged);assertEquals(2,diff.periodChanges.size)
-        assertNull(diff.periodChanges.last().after);assertEquals(1,diff.unchangedCount)
+        assertNull(diff.periodChanges.last().after);assertEquals(1,diff.modified.size)
         val added=compareSchedules(after,old)
         assertNull(added.periodChanges.last().before)
     }
@@ -75,5 +75,26 @@ class ScheduleDifferenceTest {
         val later=next.copy(periods=listOf(Period("14:20","15:00","5")))
         val time=courseDifferenceFields(modification,old,later).single()
         assertEquals("第 5 节 · 14:10—14:50",time.before);assertEquals("第 5 节 · 14:20—15:00",time.after)
+    }
+
+    @Test fun onlyCoursesWhoseActualStartOrEndChangesAreMarkedModified() {
+        val unaffected=course.copy(id="later",name="后续课程",start=3,end=3)
+        val duplicate=course.copy(id="duplicate")
+        val old=before.copy(courses=listOf(course,duplicate,unaffected))
+        val updated=old.copy(
+            periods=old.periods.mapIndexed { index,period -> if(index==0)period.copy(start="08:10") else period },
+            courses=old.courses.map { it.copy(id="new-${it.id}") },
+        )
+        val diff=compareSchedules(old,updated)
+        assertTrue(diff.added.isEmpty())
+        assertTrue(diff.removed.isEmpty())
+        assertEquals(1,diff.unchangedCount)
+        assertEquals(listOf(course,duplicate),diff.modified.map { it.before })
+        diff.modified.forEach { change ->
+            val time=courseDifferenceFields(change,old,updated).single()
+            assertEquals("节次与时间",time.label)
+            assertTrue(time.before.contains("08:00"))
+            assertTrue(time.after.contains("08:10"))
+        }
     }
 }

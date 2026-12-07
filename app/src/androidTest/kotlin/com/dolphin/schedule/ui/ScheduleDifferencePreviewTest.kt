@@ -34,6 +34,25 @@ class ScheduleDifferencePreviewTest {
         compose.onNodeWithText("课程、学期与作息没有变化").assertIsDisplayed()
         compose.onNodeWithText("查看变更明细").assertDoesNotExist()
     }
+    @Test fun timeOnlyCourseChangeCanBeFilteredAndShowsBothTimes() {
+        val after=before.copy(periods=before.periods.mapIndexed { index,period ->
+            if(index==0)period.copy(start="08:10") else period
+        })
+        compose.setContent { DolphinTheme(Preferences(dynamicColor=false)) { SchedulePreviewSummary(before,after) } }
+        compose.onNodeWithText("新增 0 · 修改 1 · 移除 0").assertIsDisplayed()
+        compose.onNodeWithText("查看变更明细").performClick()
+        compose.onNodeWithText("修改").performClick()
+        detailsScroll("修改课程 · 1 项")
+        val oldTime="原来："+sectionDescription(course,before)
+        val newTime="现在："+sectionDescription(course,after)
+        detailsScroll(oldTime)
+        detailsScroll(newTime)
+        compose.onNodeWithText("作息变化 · 1 项").assertDoesNotExist()
+        detailsScroll("作息")
+        compose.onNodeWithText("作息").performClick()
+        detailsScroll("作息变化 · 1 项")
+        compose.onNodeWithText("差异课程").assertDoesNotExist()
+    }
     @Test fun longChangeListCanScrollToLastRemovalAndTermAndTimesHaveOldAndNewValues() {
         val old=before.copy(courses=(1..120).map { course.copy(id="old-$it",name="移除课程$it") })
         val after=before.copy(term=before.term.copy(weeks=21),periods=before.periods.mapIndexed { index,p -> if(index==0)p.copy(start="08:05") else p },courses=emptyList())
