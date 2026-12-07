@@ -88,7 +88,17 @@ jobs:
             -e notClass com.dolphin.schedule.ui.DevicePreviewTest \
             com.dolphin.schedule.debug.test/androidx.test.runner.AndroidJUnitRunner \
             | tee android-ui-evidence/instrumentation.txt
-          grep -Eq '^OK \([1-9][0-9]* tests?\)' android-ui-evidence/instrumentation.txt
+          if ! grep -Eq '^OK \([1-9][0-9]* tests?\)' android-ui-evidence/instrumentation.txt; then
+            failures="$(sed -nE 's/^Error in ([a-zA-Z0-9_.$]+\([a-zA-Z0-9_.$]+\)):.*/\1/p' android-ui-evidence/instrumentation.txt)"
+            if [ -n "$failures" ]; then
+              while IFS= read -r test; do
+                printf '::error title=Android instrumentation::Failed test %s\n' "$test"
+              done <<< "$failures"
+            else
+              echo '::error title=Android instrumentation::The runner did not report a successful test result. See the Android instrumentation evidence artifact.'
+            fi
+            exit 1
+          fi
           BASH
       - name: Run Android instrumentation
         uses: reactivecircus/android-emulator-runner@9125fe764b516df676e33c5e6df011c6f375ef88 # v2.36.0
