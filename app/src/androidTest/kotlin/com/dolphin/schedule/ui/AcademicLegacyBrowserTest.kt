@@ -30,6 +30,11 @@ class AcademicLegacyBrowserTest {
             context.startActivity(Intent(context,LegacyAcademicActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("requestId",UUID.randomUUID().toString()))
             try {
+                val automation=instrumentation.uiAutomation
+                waitFor { findText(automation.rootInActiveWindow,"请取消勾选「大节次」")!=null }
+                var button=findText(automation.rootInActiveWindow,"我知道了")
+                while(button!=null && !button.isClickable)button=button.parent
+                assertTrue(button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true)
                 waitFor {
                     instrumentation.uiAutomation.rootInActiveWindow
                         ?.findAccessibilityNodeInfosByText("识别课表")?.isNotEmpty()==true
@@ -50,6 +55,12 @@ class AcademicLegacyBrowserTest {
                 }
             }
         }
+    }
+    private fun findText(node: AccessibilityNodeInfo?,text: String): AccessibilityNodeInfo? {
+        if(node==null)return null
+        if(node.text?.toString()==text || node.contentDescription?.toString()==text)return node
+        for(index in 0 until node.childCount)findText(node.getChild(index),text)?.let { return it }
+        return null
     }
     private fun waitFor(condition: ()->Boolean) {
         val deadline=SystemClock.uptimeMillis()+15_000

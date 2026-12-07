@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -86,13 +87,12 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
     var discard by rememberSaveable { mutableStateOf(false) }
     val dirty=name!=seed.name || teacher!=seed.teacher || room!=seed.room || notes!=seed.notes || day!=seed.day || start!=seed.start || end!=seed.end || weeks!=compactWeeks(seed.weeks) || temporary!=seed.temporary || color!=seed.color || (temporary && date!=seed.specificDate)
     fun close() { if(model.busy)return;if(dirty)discard=true else model.cancelEdit() }
-    Dialog(onDismissRequest={close()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnBackPress=false)) {
-        SystemBarAppearance()
+    val editor: @Composable (Modifier) -> Unit = { modifier ->
         val predictiveBack=rememberPredictivePageBack(enabled=true,route=plan.seed.id) { close() }
         Scaffold(
-            modifier=Modifier.fillMaxSize().imePadding().then(predictiveBack),containerColor=MaterialTheme.colorScheme.background,
-            contentWindowInsets=insets,
-            topBar={Row(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+            modifier=modifier.then(predictiveBack),containerColor=MaterialTheme.colorScheme.background,
+            contentWindowInsets=if(plan.inline)WindowInsets(0,0,0,0) else insets,
+            topBar={Row(Modifier.windowInsetsPadding(if(plan.inline)WindowInsets(0,0,0,0) else insets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick={close()},enabled=!model.busy) { Text("取消") }
                 Text(if(plan.original==null)"添加课程" else "编辑课程",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
                 Button(enabled=!model.busy,onClick={
@@ -144,6 +144,19 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
             }
         }
         if(discard)AlertDialog(onDismissRequest={discard=false},title={Text("放弃这次修改？")},text={Text("尚未保存的内容会被丢弃。")},confirmButton={TextButton(onClick={discard=false;model.cancelEdit()}) { Text("放弃修改") }},dismissButton={TextButton(onClick={discard=false}) { Text("继续编辑") }})
+    }
+    if(plan.inline) {
+        Box(Modifier.fillMaxSize().imePadding().testTag("inline-course-editor")) {
+            Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
+            Surface(
+                modifier=Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom)).fillMaxWidth().fillMaxHeight(.72f),
+                shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),
+                shadowElevation=8.dp,
+            ) { editor(Modifier.fillMaxSize()) }
+        }
+    } else Dialog(onDismissRequest={close()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnBackPress=false)) {
+        SystemBarAppearance()
+        editor(Modifier.fillMaxSize().imePadding())
     }
 }
 

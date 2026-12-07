@@ -25,11 +25,23 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.BackEventCompat
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import androidx.webkit.Profile
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.dolphin.schedule.BuildConfig
+import com.dolphin.schedule.R
+import com.dolphin.schedule.ui.common.DolphinSymbol
+import com.dolphin.schedule.ui.common.DolphinTheme
 import java.io.File
 import java.util.UUID
 import org.json.JSONObject
@@ -51,6 +63,7 @@ open class AcademicActivity : ComponentActivity() {
     private var pageFailure = false
     private var requestId = ""
     private var sessionGateEntered=false
+    private val showPeriodWarning=mutableStateOf(false)
     private val handler = Handler(Looper.getMainLooper())
     private val browserBack=object: OnBackPressedCallback(false) {
         override fun handleOnBackStarted(backEvent: BackEventCompat) { browser?.animate()?.cancel() }
@@ -134,7 +147,27 @@ open class AcademicActivity : ComponentActivity() {
             }
             initializationStage = "webview-layout"
             val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(246,247,242)); setPadding(dp(10),dp(6),dp(10),dp(8)) }
-            setContentView(root)
+            showPeriodWarning.value=savedInstanceState?.getBoolean("periodWarning") ?: true
+            setContentView(FrameLayout(this).apply {
+                addView(root,FrameLayout.LayoutParams(-1,-1))
+                addView(ComposeView(this@AcademicActivity).apply {
+                    setContent {
+                        if(showPeriodWarning.value)DolphinTheme {
+                            val error=MaterialTheme.colorScheme.error
+                            val shape=RoundedCornerShape(28.dp)
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest={showPeriodWarning.value=false},
+                                modifier=Modifier.border(1.dp,error,shape),
+                                shape=shape,
+                                icon={DolphinSymbol(R.drawable.ms_info,tint=error)},
+                                title={Text("请取消勾选「大节次」",color=error)},
+                                text={Text("为了准确识别每节课程的起止时间，请完成以下操作：\n\n1. 取消勾选教务页面中的「大节次」。\n2. 点击查询，等待课表刷新。\n3. 点击底部「识别课表」。")},
+                                confirmButton={TextButton(onClick={showPeriodWarning.value=false}) { Text("我知道了",color=error) }},
+                            )
+                        }
+                    }
+                },FrameLayout.LayoutParams(-2,-2))
+            })
             ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
                 val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
                 root.setPadding(dp(10)+bars.left,dp(6)+bars.top,dp(10)+bars.right,dp(8)+bars.bottom); insets
@@ -151,7 +184,14 @@ open class AcademicActivity : ComponentActivity() {
             toolbar.addView(button("刷新") { web.reload() },LinearLayout.LayoutParams(dp(52),dp(44))); root.addView(toolbar)
             web.background = rounded(Color.WHITE,18); web.clipToOutline = true
             root.addView(web, LinearLayout.LayoutParams(-1,0,1f))
-            status = TextView(this).apply { text = "登录后进入个人学期课表，再点击识别。"; textSize = 12f; setTextColor(Color.rgb(85,104,90)); setPadding(dp(6),dp(8),dp(6),0); accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE }; root.addView(status)
+            status = TextView(this).apply { text = ""; visibility = android.view.View.GONE; textSize = 12f; setTextColor(Color.rgb(85,104,90)); setPadding(dp(6),dp(8),dp(6),0); accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE }; root.addView(status)
+            status.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+                    status.visibility=if(text.isNullOrEmpty())android.view.View.GONE else android.view.View.VISIBLE
+                }
+                override fun afterTextChanged(text: android.text.Editable?) = Unit
+            })
             val session = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             val login = CheckBox(this).apply {
                 text = "记住登录 · 仅此设备"; textSize = 13f; setTextColor(Color.rgb(40,56,45)); minHeight = dp(40); buttonTintList = ColorStateList.valueOf(Color.rgb(59,101,80)); isChecked = remember
@@ -175,7 +215,7 @@ open class AcademicActivity : ComponentActivity() {
                     return if(request.url.scheme == "https") null else WebResourceResponse("text/plain","utf-8",403,"Blocked",emptyMap(),ByteArray(0).inputStream())
                 }
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { loading = true; pageFailure = false; generation++; capture++; recognize.isEnabled = true; address.text = if(url != null && AcademicPolicy.allowed(url)) android.net.Uri.parse(url).authority else "jwxt.gdcmxy.edu.cn:1004" }
-                override fun onPageFinished(view: WebView?, url: String?) { browserBack.isEnabled=view?.canGoBack()==true; loading = false; if(!pageFailure) status.text = if(url?.startsWith("https://sso.gdcmxy.edu.cn/") == true) "请在学校统一身份认证页面登录，完成后返回个人学期课表。" else "请选择学期及完整周次，取消“大节次”后点击查询，再识别课表。" }
+                override fun onPageFinished(view: WebView?, url: String?) { browserBack.isEnabled=view?.canGoBack()==true; loading = false; if(!pageFailure) status.text = "" }
                 override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler, error: SslError?) { handler.cancel(); loading = false; pageFailure = true; status.text = "教务站点证书验证失败，已停止连接。请联系学校或稍后再试。" }
                 override fun onReceivedError(view: WebView?, request: WebResourceRequest, error: WebResourceError) { if(request.isForMainFrame) { loading = false; pageFailure = true; status.text = "教务页面加载失败，请检查网络后刷新；原课表保留不变。" } }
             }
@@ -251,7 +291,13 @@ open class AcademicActivity : ComponentActivity() {
             try {
                 if(raw.toByteArray(Charsets.UTF_8).size > AcademicPolicy.MAX_BYTES) throw IllegalArgumentException()
                 val result = JSONObject(raw)
-                if(result.has("error")) { status.text = result.optString("error").take(300); return@evaluateJavascript }
+                if(result.has("error")) {
+                    if(result.optString("reason") == "largePeriods") {
+                        status.text=""
+                        showPeriodWarning.value=true
+                    } else status.text = result.optString("error").take(300)
+                    return@evaluateJavascript
+                }
                 if(result.optInt("schema") != 1 || result.optString("school") != "gdcmxy") throw IllegalArgumentException()
                 File(cacheDir,"academic-$requestId.json").writeText(raw, Charsets.UTF_8)
                 setResult(RESULT_OK, Intent().putExtra("requestId", requestId)); finish()
@@ -259,6 +305,10 @@ open class AcademicActivity : ComponentActivity() {
         }
     }
     private fun back() { val web = browser; if(web?.canGoBack() == true) web.goBack() else finish() }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("periodWarning",showPeriodWarning.value)
+    }
     private fun clearLegacySession(web: WebView?,done: ()->Unit) {
         check(legacyIsolation)
         // 此分支只在 :academic_legacy 进程运行，其默认存储已由目录后缀与主应用隔离。

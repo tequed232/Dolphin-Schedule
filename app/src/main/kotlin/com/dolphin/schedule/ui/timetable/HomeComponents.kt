@@ -39,7 +39,7 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
     val currentWeek=weekOf(LocalDate.now(),data.schedule.term.startDate)==week
     val colors=MaterialTheme.colorScheme
     Surface(color=if(weekly)colors.surface else androidx.compose.ui.graphics.Color.Transparent,shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth().testTag("home-header")) {
-        Column(Modifier.padding(if(weekly)14.dp else 0.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(if(weekly)8.dp else 0.dp),verticalArrangement=Arrangement.spacedBy(if(weekly)0.dp else 4.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick={calendar=true},modifier=Modifier.weight(1f).semantics { contentDescription="打开月历" },shape=RoundedCornerShape(0.dp),contentPadding=PaddingValues(vertical=6.dp),colors=ButtonDefaults.textButtonColors(contentColor=colors.onSurface)) {
                     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -63,9 +63,9 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
                 TextButton(onClick={model.selectDate(LocalDate.now())},contentPadding=PaddingValues(horizontal=6.dp),modifier=Modifier.semantics { contentDescription="回到今天" }) { Text(if(currentWeek)"本周" else "回到今天",style=MaterialTheme.typography.labelLarge) }
                 IconButton(onClick={model.moveDate(7)},modifier=Modifier.semantics { contentDescription="下一周" }) { HomeSymbol(HomeIcon.NEXT) }
             }
-            if(weekly)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text(if(model.layout.selectedId!=null)"拖动课程或上下把手；点空白或返回退出。" else "点选查看，长按调整；滑到边缘继续翻周。",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                if(model.layout.selectedId!=null)TextButton(onClick={model.layout.exit()},modifier=Modifier.testTag("layout-done")) { Text("完成") }
+            if(weekly && model.layout.selectedId!=null)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text("拖动课程或上下把手；点空白或返回退出。",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                TextButton(onClick={model.layout.exit()},modifier=Modifier.testTag("layout-done")) { Text("完成") }
             }
         }
     }
@@ -88,20 +88,28 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
     val range=remember(data.settings.showWeekend,date.dayOfWeek.value>5) { DateStripRange(data.settings.showWeekend || date.dayOfWeek.value>5) }
     val index=range.indexOf(date)
     Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth().testTag("home-date-panel")) {
-        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text("${date.year} 年 ${date.monthValue} 月",Modifier.padding(start=4.dp),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
             BoxWithConstraints {
                 val width=(maxWidth-18.dp)/4
                 val offset=with(LocalDensity.current) { -((maxWidth-width)/2).roundToPx() }
-                val scroll=rememberLazyListState(initialFirstVisibleItemIndex=index)
-                LaunchedEffect(index,offset,range) { scroll.scrollToItem(index,offset) }
+                val scroll=rememberLazyListState(initialFirstVisibleItemIndex=index,initialFirstVisibleItemScrollOffset=offset)
+                LaunchedEffect(index,offset,range) {
+                    val first=scroll.firstVisibleItemIndex
+                    if(kotlin.math.abs(index-first)>8) {
+                        // 将远距离定位限制在最后两个日期项的动画内。
+                        val direction=if(index>first)1 else -1
+                        scroll.scrollToItem((index-2*direction).coerceIn(0,range.size-1),offset)
+                    }
+                    scroll.animateScrollToItem(index,offset)
+                }
                 LazyRow(state=scroll,horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.fillMaxWidth().testTag("home-date-strip")) {
                     items(range.size,key={range.dateAt(it).toEpochDay()}) { i ->
                         val day=range.dateAt(i);val selected=day==date
-                        Surface(selected=selected,onClick={model.selectDate(day)},modifier=Modifier.width(width).heightIn(min=94.dp).semantics { contentDescription="${day.year}年${day.monthValue}月${day.dayOfMonth}日 ${WeekNames[day.dayOfWeek.value-1]}" },shape=RoundedCornerShape(23.dp),color=if(selected)MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,contentColor=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) {
-                            Column(Modifier.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Surface(selected=selected,onClick={model.selectDate(day)},modifier=Modifier.width(width).heightIn(min=60.dp).semantics { contentDescription="${day.year}年${day.monthValue}月${day.dayOfMonth}日 ${WeekNames[day.dayOfWeek.value-1]}" },shape=RoundedCornerShape(20.dp),color=if(selected)MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,contentColor=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) {
+                            Column(Modifier.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)) {
                                 Text(WeekNames[day.dayOfWeek.value-1],style=MaterialTheme.typography.bodySmall)
-                                Text(day.dayOfMonth.toString().padStart(2,'0'),fontSize=30.sp,fontWeight=FontWeight.SemiBold,color=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                Text(day.dayOfMonth.toString().padStart(2,'0'),fontSize=22.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,color=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                                 val todayDot=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
                                 Canvas(Modifier.size(4.dp)) { if(day==LocalDate.now())drawCircle(todayDot) }
                             }
@@ -109,7 +117,6 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
                     }
                 }
             }
-            Text("左右滑动选日期，或打开月历跳转",Modifier.align(Alignment.CenterHorizontally),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

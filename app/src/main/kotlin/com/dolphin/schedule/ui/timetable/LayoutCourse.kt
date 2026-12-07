@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -58,6 +59,9 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
     val shown=controller.draft?.takeIf { it.original.id==course.id }?.next ?: course
     val density=LocalDensity.current
     val haptic=LocalHapticFeedback.current
+    var pressing by remember { mutableStateOf(false) }
+    val holdProgress=rememberHoldProgress(pressing)
+    val ringColor=MaterialTheme.colorScheme.primary
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     fun window(point: Offset)=coordinates?.takeIf { it.isAttached }?.localToWindow(point) ?: Offset.Unspecified
     fun begin(edge: LayoutEdge,point: Offset,global: Offset=window(point)) {
@@ -81,7 +85,9 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
         awaitEachGesture {
             val down=awaitFirstDown(requireUnconsumed=false)
             try {
+                pressing=true
                 val held=awaitLongPressOrCancellation(down.id)
+                pressing=false
                 if(held!=null) {
                     begin(LayoutEdge.MOVE,held.position)
                     val finished=drag(held.id) { change ->
@@ -94,6 +100,7 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
                     if(up!=null && up.changedToUp()) { up.consume();model.show(course,date) }
                 }
             } catch(cancelled: CancellationException) { cancel();throw cancelled }
+            finally { pressing=false }
         }
     }
     Box(modifier.onGloballyPositioned { coordinates=it }.then(move).zIndex(if(selected)2f else 0f).testTag("layout-course-${course.id}").semantics {
@@ -106,7 +113,10 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
             CustomAccessibilityAction("向下一节移动") { step(LayoutEdge.MOVE,0,stepDistance(1)) },
         )
     }) {
-        CourseCard(shown,schedule,{model.show(course,date)},Modifier.fillMaxSize().then(if(selected)Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)) else Modifier),compact=true,interactive=false,contentPadding=PaddingValues(horizontal=6.dp,vertical=if(selected)22.dp else 8.dp))
+        CourseCard(shown,schedule,{model.show(course,date)},Modifier.fillMaxSize().coursePressScale(pressing).drawWithContent {
+            drawContent()
+            if(pressing)drawHoldProgress(holdProgress.value,ringColor)
+        }.then(if(selected)Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)) else Modifier),compact=true,interactive=false,contentPadding=PaddingValues(horizontal=6.dp,vertical=if(selected)22.dp else 8.dp))
         if(selected && !controller.busy) {
             listOf(LayoutEdge.START,LayoutEdge.END).forEach { edge ->
                 val start=edge==LayoutEdge.START

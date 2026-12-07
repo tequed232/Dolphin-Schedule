@@ -98,6 +98,25 @@ class NativeHomeStyleTest {
         saveScreen("native-preserved-grid-light-large.png")
     }
 
+    @Test fun longPressOpensLocalEditorAndDiscardKeepsDateAndOriginalCourse() {
+        val course=compose.onNode(hasText("大学英语（一）") and hasAnyAncestor(hasTestTag("timetable-board")))
+        course.performScrollTo()
+        compose.onNodeWithTag("inline-course-editor").assertDoesNotExist()
+        course.performTouchInput { longClick() }
+        compose.onNodeWithTag("inline-course-editor").assertIsDisplayed()
+        compose.onNodeWithText("课程名称").performTextReplacement("编辑未保存")
+        compose.onNode(hasText("编辑课程") and hasAnyAncestor(hasTestTag("inline-course-editor"))).assertIsDisplayed()
+        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithText("放弃这次修改？").assertIsDisplayed()
+        compose.onNodeWithText("放弃修改").performClick()
+        compose.onNodeWithTag("inline-course-editor").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(date,model.selectedDate)
+            val data=(repository.state.value as RepositoryState.Ready).snapshot.data
+            assertEquals("大学英语（一）",data.schedule.courses.first { it.id=="style-english" }.name)
+        }
+    }
+
     @Test fun savedBackgroundIsLocalBoundedAndNeverBundled() {
         assertNull(decodeSavedBackground("https://example.invalid/image.jpg",10))
         assertNull(decodeSavedBackground("data:image/svg+xml;base64,PHN2Zz4=",10))

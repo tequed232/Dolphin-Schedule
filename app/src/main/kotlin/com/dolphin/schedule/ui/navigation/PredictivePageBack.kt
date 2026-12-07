@@ -31,17 +31,24 @@ internal fun rememberPredictivePageBack(enabled: Boolean,route: Any?,reduced: Bo
     PredictiveBackHandler(enabled=enabled) { events ->
         settling?.cancel()
         val origin=latestRoute
+        var receivedProgress=false
         try {
             events.collect { event ->
+                receivedProgress=true
                 edge=event.swipeEdge
                 progress.snapTo(event.progress.coerceIn(0f,1f))
             }
-            // 同一帧恢复绘制层再改变返回栈，父页面不会继承子页面的缩放。
-            progress.snapTo(0f)
+            if(receivedProgress && !reduced) {
+                val remaining=((1f-progress.value)*DolphinMotion.BACK_COMPLETE).toInt()
+                progress.animateTo(1f,tween(remaining,easing=DolphinMotion.standard))
+            }
             if(latestEnabled && latestRoute==origin)latestBack()
+            progress.snapTo(0f)
         } catch(cancelled: CancellationException) {
             settling=scope.launch {
-                progress.animateTo(0f,tween(if(reduced)0 else 160,easing=DolphinMotion.standard))
+                if(latestEnabled && latestRoute==origin) {
+                    progress.animateTo(0f,tween(if(reduced)0 else DolphinMotion.BACK_RESTORE,easing=DolphinMotion.standard))
+                }
             }
             throw cancelled
         }

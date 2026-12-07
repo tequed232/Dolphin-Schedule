@@ -1,8 +1,11 @@
 package com.dolphin.schedule.ui.timetable
 
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,12 +18,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.DolphinViewModel
 import com.dolphin.schedule.ui.NativePage
+import com.dolphin.schedule.ui.common.DolphinMotion
 import java.time.*
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -38,6 +46,15 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
     var drag by remember { mutableFloatStateOf(0f) }
     val threshold=with(LocalDensity.current) { 72.dp.toPx() }
     val courses=remember(data.schedule,date) { coursesOn(data.schedule,date) }
+    var previousDate by remember { mutableStateOf(date) }
+    val dayOffset=remember { Animatable(0f) }
+    LaunchedEffect(date) {
+        if(date==previousDate)return@LaunchedEffect
+        val direction=if(date>previousDate)1f else -1f
+        previousDate=date
+        if(dayOffset.value==0f)dayOffset.snapTo(direction)
+        dayOffset.animateTo(0f,tween(DolphinMotion.PAGE,easing=DolphinMotion.enter))
+    }
     val now by produceState(LocalDateTime.now()) { while(true) { kotlinx.coroutines.delay(30_000);value=LocalDateTime.now() } }
     val next=homeCourse(data.schedule,date,now)
     Column {
@@ -57,7 +74,10 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
                 Text("日课表",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                 Text("点选课程查看详情",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             } }
-            item { Column(Modifier.pointerInput(date) {
+            item { Column(Modifier.graphicsLayer {
+                translationX=18.dp.toPx()*dayOffset.value
+                alpha=1f-.1f*abs(dayOffset.value)
+            }.pointerInput(date) {
             detectHorizontalDragGestures(onDragStart={drag=0f},onDragCancel={drag=0f},onDragEnd={if(kotlin.math.abs(drag)>=threshold)model.moveDate(if(drag<0)1 else -1);drag=0f}) { change,amount -> change.consume();drag+=amount }
             },verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(courses.isEmpty())Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
@@ -156,9 +176,10 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
                 Row(Modifier.fillMaxWidth()) {
                     Surface(Modifier.width(52.dp).height(56.dp).padding(2.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) { Box(contentAlignment=Alignment.Center) { Text("${monday.monthValue}月",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) } }
                     Row(Modifier.horizontalScroll(horizontal,enabled=false).testTag("week-days-$monday")) { days.forEach { date ->
-                        Column(Modifier.width(columnWidth).height(56.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                        val selectedDate=date==model.selectedDate
+                        Column(Modifier.width(columnWidth).heightIn(min=48.dp).clickable { model.selectDate(date) }.semantics { selected=selectedDate },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)) {
                             Text(WeekNames[date.dayOfWeek.value-1],style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                            Surface(onClick={model.selectDate(date)},modifier=Modifier.size(32.dp),color=if(date==model.selectedDate)MaterialTheme.colorScheme.primary else Color.Transparent,contentColor=if(date==model.selectedDate)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,shape=RoundedCornerShape(11.dp)) {
+                            Surface(modifier=Modifier.heightIn(min=28.dp).widthIn(min=32.dp),color=if(selectedDate)MaterialTheme.colorScheme.primary else Color.Transparent,contentColor=if(selectedDate)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,shape=RoundedCornerShape(11.dp)) {
                                 Box(contentAlignment=Alignment.Center) { Text(date.dayOfMonth.toString(),fontWeight=FontWeight.Bold,fontSize=20.sp) }
                             }
                         }
@@ -182,7 +203,23 @@ private class WeekBrowseGesture {
 @Composable
 fun CourseCard(course: Course,schedule: Schedule,onClick: ()->Unit,modifier: Modifier=Modifier,compact: Boolean=false,onLongClick: (() -> Unit)?=null,interactive: Boolean=true,contentPadding: PaddingValues=PaddingValues(horizontal=if(compact)6.dp else 16.dp,vertical=if(compact)8.dp else 16.dp)) {
     val colors=coursePalette(course.color)
-    Surface(if(interactive)modifier.combinedClickable(onClick=onClick,onLongClick=onLongClick) else modifier,shape=RoundedCornerShape(if(compact)16.dp else 20.dp),color=colors.first,contentColor=colors.second) {
+    val cardModifier=when {
+        !interactive -> modifier
+        onLongClick==null -> modifier.combinedClickable(onClick=onClick)
+        else -> {
+            val interaction=remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val progress=rememberHoldProgress(pressed)
+            modifier.combinedClickable(
+                interactionSource=interaction,indication=LocalIndication.current,
+                onClick=onClick,onLongClick=onLongClick,
+            ).coursePressScale(pressed).drawWithContent {
+                drawContent()
+                if(pressed)drawHoldProgress(progress.value,colors.second)
+            }
+        }
+    }
+    Surface(cardModifier,shape=RoundedCornerShape(if(compact)16.dp else 20.dp),color=colors.first,contentColor=colors.second) {
         Column(Modifier.padding(contentPadding),verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 6.dp)) {
             Text(course.name,fontWeight=FontWeight.SemiBold,style=if(compact)MaterialTheme.typography.labelLarge.copy(fontSize=12.sp,lineHeight=17.sp) else MaterialTheme.typography.titleMedium,maxLines=if(compact)3 else 2,overflow=TextOverflow.Ellipsis)
             if(course.room.isNotBlank())Text(course.room,style=if(compact)MaterialTheme.typography.bodySmall.copy(fontSize=10.sp,lineHeight=14.sp) else MaterialTheme.typography.bodySmall,maxLines=if(compact)3 else 1,overflow=TextOverflow.Ellipsis)

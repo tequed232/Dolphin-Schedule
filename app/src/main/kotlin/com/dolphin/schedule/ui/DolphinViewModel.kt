@@ -49,7 +49,7 @@ enum class NativePage(val title: String) {
     HOME("主页显示"),APPEARANCE("外观"),BACKGROUND("背景图片"),SAFE_AREA("屏幕安全区"),NOTIFICATIONS("实时通知"),
     NAVIGATION("导航与学校"),UPDATES("应用更新"),DATA("数据与备份"),ABOUT("关于")
 }
-data class EditPlan(val original: Course?,val baseline: Schedule,val seed: Course)
+data class EditPlan(val original: Course?,val baseline: Schedule,val seed: Course,val inline: Boolean=false)
 class CourseCollision(val course: Course,val collisions: List<Course>): IllegalArgumentException("课程时间冲突")
 
 class DolphinViewModel(application: Application,private val saved: SavedStateHandle): AndroidViewModel(application) {
@@ -113,7 +113,7 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
             val draft=obj.getJSONObject("seed");val fields=draft.getJSONArray("courses").getJSONObject(0);val name=fields.getString("name")
             if(name.isBlank())fields.put("name","未命名课程")
             val seed=AppDataCodec.decodeSchedule(draft).courses.single().copy(name=name)
-            edit=EditPlan(baseline.courses.firstOrNull(),baseline,seed)
+            edit=EditPlan(baseline.courses.firstOrNull(),baseline,seed,obj.optBoolean("inline"))
         }.onFailure { error="上次课程草稿无法恢复；已保存的课程保留" } }
         reload()
         saved.get<String>("academicDraft")?.let { id -> viewModelScope.launch {
@@ -190,14 +190,14 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     private fun popPage() { pages.removeAt(pages.lastIndex);savePages() }
     private fun savePages() { saved["pages"]=ArrayList(pages.map { it.name }) }
     fun show(course: Course,date: LocalDate?=null) { layout.exit();date?.let(::selectDate);detailId=course.id }
-    fun startEdit(data: AppData,course: Course?=null,temporary: Boolean=false,start: Int=1,day: LocalDate=selectedDate) {
+    fun startEdit(data: AppData,course: Course?=null,temporary: Boolean=false,start: Int=1,day: LocalDate=selectedDate,inline: Boolean=false) {
         layout.exit()
         detailId=null
         val week=weekOf(day,data.schedule.term.startDate).coerceIn(1,data.schedule.term.weeks)
         val seed=course ?: Course(name="",day=day.dayOfWeek.value,start=start,end=if(temporary) start else minOf(start+1,data.schedule.periods.size),weeks=if(temporary)listOf(week) else (1..data.schedule.term.weeks).toList(),temporary=temporary,specificDate=if(temporary)day.toString() else null)
         val baseline=data.schedule.copy(courses=course?.let(::listOf) ?: emptyList())
-        edit=EditPlan(course,baseline,seed)
-        saved["edit"]=JSONObject().put("base",AppDataCodec.encodeSchedule(baseline)).put("seed",AppDataCodec.encodeSchedule(baseline.copy(courses=listOf(seed)))).toString()
+        edit=EditPlan(course,baseline,seed,inline)
+        saved["edit"]=JSONObject().put("base",AppDataCodec.encodeSchedule(baseline)).put("seed",AppDataCodec.encodeSchedule(baseline.copy(courses=listOf(seed)))).put("inline",inline).toString()
     }
     fun cancelEdit() { if(!busy){edit=null;collision=null;saved.remove<String>("edit")} }
     fun saveCourse(course: Course,allowConflict: Boolean=false) {

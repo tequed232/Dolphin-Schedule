@@ -15,9 +15,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +59,8 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
     val density=LocalDensity.current
     val visible=remember(data.schedule) { visiblePeriodIndices(data.schedule) }
     val emptyColor=MaterialTheme.colorScheme.surface.copy(alpha=.62f)
+    val ringColor=MaterialTheme.colorScheme.primary
+    val haptic=LocalHapticFeedback.current
     DisposableEffect(drag) { onDispose { drag.stop();model.layout.cancelGesture() } }
     LaunchedEffect(drag.active) {
         val threshold=with(density) { 36.dp.toPx() };val speed=with(density) { 10.dp.toPx() }
@@ -89,14 +93,31 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
             Row(if(horizontal!=null)Modifier.horizontalScroll(horizontal,enabled=horizontalGesturesEnabled) else Modifier) { days.forEach { date ->
                 val placed=remember(data.schedule,date) { positionCourses(coursesOn(data.schedule,date)) }
                 Box(Modifier.width(columnWidth).height(height.dp).zIndex(if(placed.any { it.course.id==model.layout.selectedId })1f else 0f)) {
+                    var holdPoint by remember(date) { mutableStateOf<Offset?>(null) }
+                    val holdProgress=rememberHoldProgress(holdPoint!=null)
+                    fun periodAt(point: Offset): Int? {
+                        val y=with(density) { point.y.toDp().value }
+                        return visible.firstOrNull { y>=top[it] && y<top[it]+rows[it].lesson }
+                    }
                     Canvas(Modifier.fillMaxSize().pointerInput(data.schedule,date,rows) {
-                        detectTapGestures(onTap={model.layout.exit()},onLongPress={ point ->
-                            val y=with(density) { point.y.toDp().value }
-                            visible.firstOrNull { y>=top[it] && y<top[it]+rows[it].lesson }?.let { model.startEdit(data,temporary=true,start=it+1,day=date) }
-                        })
+                        detectTapGestures(
+                            onPress={ point ->
+                                if(periodAt(point)!=null)holdPoint=point
+                                try { tryAwaitRelease() } finally { holdPoint=null }
+                            },
+                            onTap={model.layout.exit()},
+                            onLongPress={ point ->
+                                holdPoint=null
+                                periodAt(point)?.let {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    model.startEdit(data,temporary=true,start=it+1,day=date,inline=true)
+                                }
+                            },
+                        )
                     }) {
                         val inset=2.dp.toPx();val radius=16.dp.toPx()
                         visible.forEach { index -> drawRoundRect(emptyColor,Offset(inset,top[index].dp.toPx()+inset),Size((size.width-2*inset).coerceAtLeast(0f),(rows[index].lesson.dp.toPx()-2*inset).coerceAtLeast(0f)),CornerRadius(radius,radius)) }
+                        holdPoint?.let { drawHoldProgress(holdProgress.value,ringColor,it) }
                     }
                     placed.forEach { placedCourse ->
                         val course=placedCourse.course
@@ -106,7 +127,7 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
                         val x=width*placedCourse.lane+columnWidth*(preview.day-course.day)
                         val card=Modifier.offset(x=x,y=top[preview.start-1].dp).width(width).height(span.dp).padding(2.dp)
                         if(compact)LayoutCourse(course,data.schedule,date,rows,with(density) { columnWidth.toPx() },model,drag,card)
-                        else CourseCard(course,data.schedule,{model.show(course,date)},card,compact=false,onLongClick={model.startEdit(data,course,day=date)})
+                        else CourseCard(course,data.schedule,{model.show(course,date)},card,compact=false,onLongClick={model.startEdit(data,course,day=date,inline=true)})
                     }
                 }
             } }
