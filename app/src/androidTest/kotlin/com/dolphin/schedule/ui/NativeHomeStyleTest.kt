@@ -3,6 +3,7 @@ package com.dolphin.schedule.ui
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Base64
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
@@ -114,6 +115,35 @@ class NativeHomeStyleTest {
             assertEquals(date,model.selectedDate)
             val data=(repository.state.value as RepositoryState.Ready).snapshot.data
             assertEquals("大学英语（一）",data.schedule.courses.first { it.id=="style-english" }.name)
+        }
+    }
+
+    @Test fun emptyPeriodLongPressSavesTemporaryCourseForTheSelectedDate() {
+        val emptyDate=date.plusDays(1)
+        compose.runOnUiThread { model.selectDate(emptyDate) }
+        val period=compose.onNodeWithTag("period-0").performScrollTo().fetchSemanticsNode().boundsInRoot
+        val board=compose.onNodeWithTag("timetable-board").fetchSemanticsNode().boundsInRoot
+        val root=compose.onRoot()
+        val origin=root.fetchSemanticsNode().boundsInRoot.topLeft
+        val emptySlot=Offset(board.center.x,period.center.y)-origin
+
+        root.performTouchInput { click(emptySlot) }
+        compose.onNodeWithTag("inline-course-editor").assertDoesNotExist()
+        root.performTouchInput { longClick(emptySlot) }
+        compose.onNodeWithTag("inline-course-editor").assertIsDisplayed()
+        val name="合成临时课程"
+        compose.onNodeWithText("课程名称").performTextInput(name)
+        compose.onNodeWithText("保存").performClick()
+        compose.waitUntil(5_000) { model.edit==null }
+        compose.runOnIdle {
+            val schedule=(repository.state.value as RepositoryState.Ready).snapshot.data.schedule
+            val course=schedule.courses.single { it.name==name }
+            assertTrue(course.temporary)
+            assertEquals(emptyDate.toString(),course.specificDate)
+            assertEquals(1,course.start)
+            assertEquals(1,course.end)
+            assertEquals(emptyDate,model.selectedDate)
+            assertTrue(course in coursesOn(schedule,emptyDate))
         }
     }
 
