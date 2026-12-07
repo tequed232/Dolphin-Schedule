@@ -101,7 +101,7 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                 else if(page!=null) NativeSettingsPage(page,value,model,onAcademic,performance.reduced)
                                 else savedTabs.SaveableStateProvider(model.tab) { when(model.tab) {
                                     MainTab.LIST -> NativeDayScreen(value,model,72.dp+safeBottom)
-                                    MainTab.GRID -> NativeWeekScreen(value,model,72.dp+safeBottom)
+                                    MainTab.GRID -> NativeWeekScreen(value,model,72.dp+safeBottom,reducedMotion=performance.reduced)
                                     MainTab.SEARCH -> NativeSearchScreen(value,model,if(keyboard)0.dp else 72.dp+safeBottom)
                                     MainTab.SETTINGS -> NativeSettingsScreen(value,model,72.dp+safeBottom)
                                 } }

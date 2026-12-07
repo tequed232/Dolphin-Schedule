@@ -44,7 +44,7 @@ internal fun rememberTimetableNow(): LocalDateTime {
 
 /** 空白格只用一次 Canvas 绘制，课程保留独立点击语义，减少切换时的布局与手势节点。 */
 @Composable
-internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<LocalDate>,columnWidth: Dp,horizontal: ScrollState?=null,vertical: ScrollState?=null,compact: Boolean=true,horizontalGesturesEnabled: Boolean=true) {
+internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<LocalDate>,columnWidth: Dp,horizontal: ScrollState?=null,vertical: ScrollState?=null,compact: Boolean=true,horizontalGesturesEnabled: Boolean=true,reducedMotion: Boolean=false) {
     val drag=remember { BoardDragState() }
     val rows=remember(data.schedule,days,compact) {
         val base=displayTimetableRows(data.schedule)
@@ -135,7 +135,7 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
                         val width=columnWidth/placedCourse.lanes
                         val x=width*placedCourse.lane+columnWidth*(preview.day-date.dayOfWeek.value)
                         val card=Modifier.offset(x=x,y=top[preview.start-1].dp).width(width).height(span.dp).padding(2.dp)
-                        if(compact)LayoutCourse(course,data.schedule,date,rows,with(density) { columnWidth.toPx() },model,drag,card)
+                        if(compact)LayoutCourse(course,data.schedule,date,rows,with(density) { columnWidth.toPx() },model,drag,card,reducedMotion)
                         else CourseCard(course,data.schedule,{model.show(course,date)},card,compact=false,onLongClick={model.startEdit(data,course,day=date,inline=true)})
                     } }
                 }

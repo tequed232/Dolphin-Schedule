@@ -2,6 +2,8 @@ package com.dolphin.schedule.ui
 
 import android.os.Build
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -56,6 +58,33 @@ class NativeLayoutTest {
         compose.waitForIdle()
     }
     private fun saved(condition: ()->Boolean) { compose.waitUntil(10_000) { !model.layout.busy && condition() } }
+
+    @Test fun editHandlesFadeInWithoutMovingTheirTouchTargets() {
+        val originalBounds=card().fetchSemanticsNode().boundsInRoot
+        val originalCourse=moving()
+        compose.mainClock.autoAdvance=false
+        try {
+            card().performSemanticsAction(SemanticsActions.OnLongClick)
+            compose.mainClock.advanceTimeByFrame()
+            val handle=compose.onNodeWithTag("layout-start")
+            val target=handle.fetchSemanticsNode().boundsInRoot
+            val x=target.center.x.toInt()
+            val y=target.center.y.toInt()
+            fun sample()=compose.onRoot().captureToImage().toPixelMap()[x,y]
+            val initial=sample()
+            compose.mainClock.advanceTimeBy(80)
+            val during=sample()
+            compose.mainClock.advanceTimeBy(220)
+            val settled=sample()
+            assertNotEquals(initial,during)
+            assertNotEquals(during,settled)
+            assertEquals(target,handle.fetchSemanticsNode().boundsInRoot)
+            assertEquals(originalBounds,card().fetchSemanticsNode().boundsInRoot)
+            assertEquals(originalCourse,moving())
+        } finally {
+            compose.mainClock.autoAdvance=true
+        }
+    }
 
     @Test fun longPressSelectsHandlesAndCancelNeverWrites() {
         val before=data().schedule

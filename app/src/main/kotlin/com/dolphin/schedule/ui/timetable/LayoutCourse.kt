@@ -1,5 +1,7 @@
 package com.dolphin.schedule.ui.timetable
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -16,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.DolphinViewModel
+import com.dolphin.schedule.ui.common.DolphinMotion
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -53,10 +57,16 @@ internal class BoardDragState {
 }
 
 @Composable
-internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows: List<TimetableRow>,columnWidthPixels: Float,model: DolphinViewModel,drag: BoardDragState,modifier: Modifier) {
+internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows: List<TimetableRow>,columnWidthPixels: Float,model: DolphinViewModel,drag: BoardDragState,modifier: Modifier,reducedMotion: Boolean) {
     val controller=model.layout
     val selected=controller.selectedId==course.id
     val shown=controller.draft?.takeIf { it.seed.id==course.id }?.next ?: course
+    val lift=remember { Animatable(if(selected && controller.draft?.original!=null)1f else 0f) }
+    LaunchedEffect(selected,reducedMotion) {
+        val target=if(selected)1f else 0f
+        if(reducedMotion)lift.snapTo(target)
+        else if(lift.value!=target)lift.animateTo(target,tween(DolphinMotion.EDIT_LIFT,easing=DolphinMotion.standard))
+    }
     val density=LocalDensity.current
     val haptic=LocalHapticFeedback.current
     var pressing by remember { mutableStateOf(false) }
@@ -117,10 +127,16 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
             CustomAccessibilityAction("向下一节移动") { step(LayoutEdge.MOVE,0,stepDistance(1)) },
         )
     }) {
-        CourseCard(if(shown.name.isBlank())shown.copy(name="临时课程草稿") else shown,schedule,::activate,Modifier.fillMaxSize().coursePressScale(pressing).drawWithContent {
+        val shape=RoundedCornerShape((16f+4f*lift.value).dp)
+        CourseCard(if(shown.name.isBlank())shown.copy(name="临时课程草稿") else shown,schedule,::activate,Modifier.fillMaxSize().coursePressScale(pressing).graphicsLayer {
+            // 只抬升绘制内容，触点与吸附计算仍使用原始课表坐标。
+            this.shape=shape
+            shadowElevation=8.dp.toPx()*lift.value
+            translationY=-2.dp.toPx()*lift.value
+        }.drawWithContent {
             drawContent()
             if(pressing)drawHoldProgress(holdProgress.value,ringColor)
-        }.then(if(selected)Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)) else Modifier),compact=true,interactive=false,contentPadding=PaddingValues(horizontal=6.dp,vertical=if(selected)22.dp else 8.dp))
+        }.then(if(selected)Modifier.border(2.dp,MaterialTheme.colorScheme.primary,shape) else Modifier),compact=true,interactive=false,contentPadding=PaddingValues(horizontal=6.dp,vertical=if(selected)22.dp else 8.dp),shape=shape)
         if(selected && !controller.busy) {
             listOf(LayoutEdge.START,LayoutEdge.END).forEach { edge ->
                 val start=edge==LayoutEdge.START
@@ -137,7 +153,10 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
                         if(drag.active){change.consume();drag.move(amount,handleWindow(change.position))}
                     }
                 },contentAlignment=Alignment.Center) {
-                    Box(Modifier.size(28.dp,8.dp).background(MaterialTheme.colorScheme.primary,RoundedCornerShape(8.dp)))
+                    Box(Modifier.size(28.dp,8.dp).graphicsLayer {
+                        alpha=lift.value
+                        translationY=(if(start)5.dp else (-5).dp).toPx()*(1f-lift.value) - 2.dp.toPx()*lift.value
+                    }.background(MaterialTheme.colorScheme.primary,RoundedCornerShape(8.dp)))
                 }
             }
         }

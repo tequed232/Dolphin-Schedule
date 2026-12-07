@@ -8,6 +8,7 @@ internal object DolphinMotion {
     const val PRESS=100
     const val SELECTION=200
     const val PAGE=220
+    const val EDIT_LIFT=220
     const val BACK_RESTORE=160
     const val BACK_COMPLETE=180
     val standard=CubicBezierEasing(.2f,0f,0f,1f)

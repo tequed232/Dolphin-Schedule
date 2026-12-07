@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -111,7 +112,7 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
 }
 
 @Composable
-fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: androidx.compose.ui.unit.Dp=0.dp) {
+fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: androidx.compose.ui.unit.Dp=0.dp,reducedMotion: Boolean=false) {
     val first=remember { LocalDate.of(1900,1,1) }
     val count=remember { (ChronoUnit.DAYS.between(first,LocalDate.of(9999,12,31))/7+1).toInt() }
     fun pageOf(date: LocalDate)=(ChronoUnit.DAYS.between(first,date)/7).toInt().coerceIn(0,count-1)
@@ -196,7 +197,7 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
                     } }
                 }
                 Column(Modifier.fillMaxWidth().verticalScroll(vertical)) {
-                    TimetableBoard(data,model,days,columnWidth,horizontal,vertical,horizontalGesturesEnabled=false)
+                    TimetableBoard(data,model,days,columnWidth,horizontal,vertical,horizontalGesturesEnabled=false,reducedMotion=reducedMotion)
                     Spacer(Modifier.height(20.dp+bottomClearance))
                 }
             }
@@ -211,7 +212,7 @@ private class WeekBrowseGesture {
 }
 
 @Composable
-fun CourseCard(course: Course,schedule: Schedule,onClick: ()->Unit,modifier: Modifier=Modifier,compact: Boolean=false,onLongClick: (() -> Unit)?=null,interactive: Boolean=true,contentPadding: PaddingValues=PaddingValues(horizontal=if(compact)6.dp else 16.dp,vertical=if(compact)8.dp else 16.dp)) {
+fun CourseCard(course: Course,schedule: Schedule,onClick: ()->Unit,modifier: Modifier=Modifier,compact: Boolean=false,onLongClick: (() -> Unit)?=null,interactive: Boolean=true,contentPadding: PaddingValues=PaddingValues(horizontal=if(compact)6.dp else 16.dp,vertical=if(compact)8.dp else 16.dp),shape: Shape=RoundedCornerShape(if(compact)16.dp else 20.dp)) {
     val colors=coursePalette(course.color)
     val cardModifier=when {
         !interactive -> modifier
@@ -229,7 +230,7 @@ fun CourseCard(course: Course,schedule: Schedule,onClick: ()->Unit,modifier: Mod
             }
         }
     }
-    Surface(cardModifier,shape=RoundedCornerShape(if(compact)16.dp else 20.dp),color=colors.first,contentColor=colors.second) {
+    Surface(cardModifier,shape=shape,color=colors.first,contentColor=colors.second) {
         Column(Modifier.padding(contentPadding),verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 6.dp)) {
             Text(course.name,fontWeight=FontWeight.SemiBold,style=if(compact)MaterialTheme.typography.labelLarge.copy(fontSize=12.sp,lineHeight=17.sp) else MaterialTheme.typography.titleMedium,maxLines=if(compact)3 else 2,overflow=TextOverflow.Ellipsis)
             if(course.room.isNotBlank())Text(course.room,style=if(compact)MaterialTheme.typography.bodySmall.copy(fontSize=10.sp,lineHeight=14.sp) else MaterialTheme.typography.bodySmall,maxLines=if(compact)3 else 1,overflow=TextOverflow.Ellipsis)
