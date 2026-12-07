@@ -1,5 +1,6 @@
 package com.dolphin.schedule.ui
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.ActivityManager
 import android.content.Intent
 import android.os.Build
@@ -26,33 +27,42 @@ class AcademicLegacyBrowserTest {
         check(Build.HARDWARE in listOf("ranchu","goldfish") && (Build.MODEL.startsWith("sdk_") || Build.MODEL=="Android SDK built for x86_64"))
         val repository=NativeRepository.get(context)
         val before=runBlocking { (repository.initialize() as RepositoryState.Ready).snapshot.data }
+        val automation=instrumentation.uiAutomation
+        val services=automation.serviceInfo
+        val originalFlags=services.flags
+        val manager=context.getSystemService(ActivityManager::class.java)
         ActivityScenario.launch(NativeActivity::class.java).use {
-            context.startActivity(Intent(context,LegacyAcademicActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("requestId",UUID.randomUUID().toString()))
+            val testTask=manager.appTasks.first { task ->
+                task.taskInfo.baseIntent.component?.className==NativeActivity::class.java.name
+            }
+            services.flags=originalFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            automation.serviceInfo=services
+            fun findInWindow(text: String)=findText(automation.rootInActiveWindow,text)
+                ?: automation.windows.firstNotNullOfOrNull { window -> findText(window.root,text) }
             try {
-                val automation=instrumentation.uiAutomation
-                waitFor { findText(automation.rootInActiveWindow,"请取消勾选「大节次」")!=null }
-                var button=findText(automation.rootInActiveWindow,"我知道了")
+                context.startActivity(Intent(context,LegacyAcademicActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("requestId",UUID.randomUUID().toString()))
+                waitFor { findInWindow("请取消勾选「大节次」")!=null }
+                automation.takeScreenshot()?.let { bitmap ->
+                    File(context.cacheDir,"academic-large-period-warning.png").outputStream().use {
+                        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
+                    }
+                    bitmap.recycle()
+                }
+                var button=findInWindow("我知道了")
                 while(button!=null && !button.isClickable)button=button.parent
                 assertTrue(button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true)
-                waitFor {
-                    instrumentation.uiAutomation.rootInActiveWindow
-                        ?.findAccessibilityNodeInfosByText("识别课表")?.isNotEmpty()==true
-                }
-                val manager=context.getSystemService(ActivityManager::class.java)
+                waitFor { findInWindow("请取消勾选「大节次」")==null && findInWindow("识别课表")!=null }
                 assertTrue(manager.runningAppProcesses.any {
                     it.processName=="${context.packageName}:academic_legacy" && it.pid!=android.os.Process.myPid()
                 })
                 waitFor { File(context.applicationInfo.dataDir,"app_webview_${LegacyAcademicActivity.DATA_SUFFIX}").isDirectory }
                 assertEquals(before,(repository.state.value as RepositoryState.Ready).snapshot.data)
             } finally {
-                instrumentation.uiAutomation.rootInActiveWindow
-                    ?.findAccessibilityNodeInfosByText("返回")?.firstOrNull()
-                    ?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                waitFor {
-                    instrumentation.uiAutomation.rootInActiveWindow
-                        ?.findAccessibilityNodeInfosByText("识别课表")?.isEmpty()!=false
-                }
+                // 结束测试启动的任务，避免教务登录跳转历史让隔离进程一直处于交互状态。
+                testTask.finishAndRemoveTask()
+                services.flags=originalFlags
+                automation.serviceInfo=services
             }
         }
     }

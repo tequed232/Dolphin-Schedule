@@ -34,6 +34,7 @@
     "docs/notifications.md",
     "docs/source-policy.md",
     "docs/upgrade-baseline.md",
+    "docs/upgrade-acceptance.md",
     "docs/permissions.md",
     "docs/navigation.md",
     ".githooks/README.md",

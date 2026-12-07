@@ -15,5 +15,6 @@
 | [source-policy.md](source-policy.md) | 可提交文件、生成产物和 Git 检查 |
 | [native-rebuild.md](native-rebuild.md) | 1.6.0 功能范围及验收要求 |
 | [upgrade-baseline.md](upgrade-baseline.md) | Dolphin Next 升级基线、工程约束及分阶段验证 |
+| [upgrade-acceptance.md](upgrade-acceptance.md) | Android 交互首批实测、构建产物及待验收清单 |
 
 入门见仓库根 [README](../README.md)，版本变化见 [RELEASE_NOTES](../RELEASE_NOTES.md)。文档描述当前原生源码；具体发布状态以 GitHub Releases 为准。
