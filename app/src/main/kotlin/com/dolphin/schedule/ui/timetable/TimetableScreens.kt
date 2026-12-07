@@ -32,10 +32,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dolphin.schedule.R
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.DolphinViewModel
 import com.dolphin.schedule.ui.NativePage
 import com.dolphin.schedule.ui.common.DolphinMotion
+import com.dolphin.schedule.ui.common.DolphinSymbol
 import java.time.*
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -71,7 +73,14 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             if(next!=null)item { NextCourseCard(next,data,model) }
             else if(courses.isNotEmpty())item { Text(if(date==now.toLocalDate())"今天的课程已结束，辛苦啦。" else "点选课程，查看教材、教室与上课周次。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
             item { Column(Modifier.padding(top=8.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text("日课表",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Surface(shape=RoundedCornerShape(9.dp),color=MaterialTheme.colorScheme.primaryContainer) {
+                        Box(Modifier.size(30.dp),contentAlignment=Alignment.Center) {
+                            DolphinSymbol(R.drawable.ms_event_note,Modifier.size(18.dp),MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                    Text("日课表",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                }
                 Text("点选课程查看详情",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             } }
             item { Column(Modifier.graphicsLayer {

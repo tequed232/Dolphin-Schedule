@@ -1,6 +1,7 @@
 package com.dolphin.schedule.ui.timetable
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -11,8 +12,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +46,14 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick={calendar=true},modifier=Modifier.weight(1f).semantics { contentDescription="打开月历" },shape=RoundedCornerShape(0.dp),contentPadding=PaddingValues(vertical=6.dp),colors=ButtonDefaults.textButtonColors(contentColor=colors.onSurface)) {
                     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Text(if(weekly)(if(week in 1..data.schedule.term.weeks)"第 $week 周" else "学期外")+" ${WeekNames[date.dayOfWeek.value-1]}" else date.format(DateTimeFormatter.ofPattern("M月d日")),fontSize=if(weekly)20.sp else 30.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            if(!weekly)Image(
+                                painter=painterResource(R.drawable.app_icon),
+                                contentDescription=null,
+                                modifier=Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)),
+                            )
+                            Text(if(weekly)(if(week in 1..data.schedule.term.weeks)"第 $week 周" else "学期外")+" ${WeekNames[date.dayOfWeek.value-1]}" else date.format(DateTimeFormatter.ofPattern("M月d日")),fontSize=if(weekly)20.sp else 30.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        }
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             Text(if(weekly)date.format(DateTimeFormatter.ofPattern("yyyy/M/d")) else "星期${"一二三四五六日"[date.dayOfWeek.value-1]} · ${coursesOn(data.schedule,date).size} 门课程",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
                             HomeSymbol(HomeIcon.CALENDAR,Modifier.size(14.dp),colors.onSurfaceVariant)
@@ -89,9 +99,10 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
     val index=range.indexOf(date)
     Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth().testTag("home-date-panel")) {
         Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text("${date.year} 年 ${date.monthValue} 月",Modifier.padding(start=4.dp),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
+            Text("${date.year} 年 ${date.monthValue} 月",Modifier.padding(start=6.dp),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
             BoxWithConstraints {
-                val width=(maxWidth-18.dp)/4
+                val spacing=8.dp
+                val width=((maxWidth-spacing*4)/5).coerceAtLeast(48.dp)
                 val offset=with(LocalDensity.current) { -((maxWidth-width)/2).roundToPx() }
                 val scroll=rememberLazyListState(initialFirstVisibleItemIndex=index,initialFirstVisibleItemScrollOffset=offset)
                 LaunchedEffect(index,offset,range) {
@@ -103,7 +114,7 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
                     }
                     scroll.animateScrollToItem(index,offset)
                 }
-                LazyRow(state=scroll,horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.fillMaxWidth().testTag("home-date-strip")) {
+                LazyRow(state=scroll,horizontalArrangement=Arrangement.spacedBy(spacing),modifier=Modifier.fillMaxWidth().testTag("home-date-strip")) {
                     items(range.size,key={range.dateAt(it).toEpochDay()}) { i ->
                         val day=range.dateAt(i);val selected=day==date
                         Surface(selected=selected,onClick={model.selectDate(day)},modifier=Modifier.width(width).heightIn(min=60.dp).semantics { contentDescription="${day.year}年${day.monthValue}月${day.dayOfMonth}日 ${WeekNames[day.dayOfWeek.value-1]}" },shape=RoundedCornerShape(20.dp),color=if(selected)MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,contentColor=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) {
