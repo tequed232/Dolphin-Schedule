@@ -19,12 +19,18 @@ import com.dolphin.schedule.ui.NativePage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private data class ImportUndo(val baseline: Schedule,val file: FileImportHistory?,val academic: AcademicHistory?) {
+    val before get()=file?.before ?: requireNotNull(academic).before
+}
 
 @Composable
 fun NativeImportScreen(data: AppData,model: DolphinViewModel,onAcademic: (Boolean)->Unit) {
     val draft=model.academicDraft
     var clear by rememberSaveable { mutableStateOf(false) }
-    var undo by remember { mutableStateOf<Pair<Schedule,AcademicHistory>?>(null) }
+    var undo by remember { mutableStateOf<ImportUndo?>(null) }
     val busy=model.busy || model.academicBusy || model.academicPending!=null
     if(draft==null) {
         LazyColumn(Modifier.fillMaxSize().testTag("academic-import-list"),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -37,13 +43,28 @@ fun NativeImportScreen(data: AppData,model: DolphinViewModel,onAcademic: (Boolea
                 }
             } }
             item { OutlinedButton(onClick={model.open(NativePage.FILE_IMPORT)},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("从文件导入 · JSON / CSV / Excel") } }
+            if(data.fileImport!=null || data.academicImport!=null)item {
+                val file=data.fileImport
+                val academic=data.academicImport
+                val label=when {
+                    file?.onlyConfiguration==true -> "文件作息更新"
+                    file!=null -> "文件导入"
+                    else -> "教务导入"
+                }
+                val timestamp=file?.importedAt ?: requireNotNull(academic).importedAt
+                val date=runCatching { DateTimeFormatter.ofPattern("yyyy/M/d HH:mm").withZone(ZoneId.systemDefault()).format(Instant.parse(timestamp)) }.getOrDefault(timestamp)
+                Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Text("最近课表更新",style=MaterialTheme.typography.titleMedium)
+                        Text("$label · $date",style=MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(enabled=!busy,onClick={undo=ImportUndo(data.schedule,file,academic)},modifier=Modifier.fillMaxWidth()) { Text("撤销上次$label") }
+                    }
+                }
+            }
             item { AcademicCheckSettings(data,model) }
             item { Text("选择完整学期，取消“大节次”后查询。识别结果会先预览，确认后保存。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
             if(model.academicBusy)item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             model.academicError?.let { message -> item { Text(message,color=MaterialTheme.colorScheme.error) } }
-            if(data.academicImport!=null)item {
-                OutlinedButton(enabled=!busy,onClick={undo=data.schedule to data.academicImport},modifier=Modifier.fillMaxWidth()) { Text("撤销上次教务导入") }
-            }
             item { TextButton(onClick={clear=true},enabled=!busy) { Text("清除本机教务登录") } }
         }
     } else key(draft.id) {
@@ -121,11 +142,13 @@ fun NativeImportScreen(data: AppData,model: DolphinViewModel,onAcademic: (Boolea
         if(picker)ImportDatePicker(date,onDismiss={picker=false}) { selected -> date=selected;picker=false;model.invalidateAcademicAcknowledgment() }
     }
     if(clear)AlertDialog(onDismissRequest={clear=false},title={Text("清除教务登录？")},text={Text("将清除此设备保存的教务登录，下次需要重新登录。课表和教材保留。")},confirmButton={TextButton(onClick={clear=false;onAcademic(true)}) { Text("清除登录") }},dismissButton={TextButton(onClick={clear=false}) { Text("取消") }})
-    undo?.let { (baseline,history) -> AlertDialog(onDismissRequest={if(!model.busy)undo=null},title={Text("恢复导入前的课表？")},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        SchedulePreviewSummary(baseline,history.before)
+    undo?.let { record -> AlertDialog(onDismissRequest={if(!model.busy)undo=null},title={Text("恢复导入前的课表？")},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        SchedulePreviewSummary(record.baseline,record.before)
         Text("导入后的手动课程修改也会被替换。教材、背景和偏好保留。",style=MaterialTheme.typography.bodySmall)
-    }},confirmButton={TextButton(enabled=!model.busy,onClick={model.change("已恢复导入前的课表",expected=baseline,after={undo=null}) {
-        require(it.academicImport==history) { "撤销记录已变化，请重新预览" };AcademicImporter.undo(it,baseline)
+    }},confirmButton={TextButton(enabled=!model.busy,onClick={model.change("已恢复导入前的课表",expected=record.baseline,after={undo=null}) {
+        require(it.fileImport==record.file && it.academicImport==record.academic) { "撤销记录已变化，请重新预览" }
+        if(record.file!=null)it.copy(schedule=validateSchedule(record.before),fileImport=null)
+        else AcademicImporter.undo(it,record.baseline)
     }}) { Text("确认恢复课表") }},dismissButton={TextButton(enabled=!model.busy,onClick={undo=null}) { Text("取消") }}) }
 }
 
