@@ -71,6 +71,7 @@ Android Debug 主包与设备测试包构建、Node 检查、Lint 和 119 个 JV
 
 ## 产物和真机检查
 
+- 包含桌面小组件独立配置的 Android 1.6.1（10601）通过本地 `:app:assembleRelease :app:lintRelease`，Lint 为 0 错误、80 警告。优化版未签名 APK 已重建，另用本机 Android Debug 证书签名副本验证安装、首次引导、进入日课表及强停后冷启动。API 35 模拟器上的 Debug 包和桌面组件数据仍独立。构建日志、签名、SHA-256 和冷启动截图位于 `build/evidence/android-main-apk/release-current/`。
 - 本地 `:app:assembleRelease :app:lintRelease` 通过，R8 混淆和资源压缩产出 `app/build/outputs/apk/release/app-release-unsigned.apk`。将副本用本机 Android Debug 证书签名后，仅安装到新建的 API 28 隔离模拟器验证首次引导、原生首页和冷重启后保留引导完成状态。正式发行签名配置在工作站缺失，正式包覆装验收待发行证书。构建日志、签名与 SHA-256 记录位于 `build/evidence/android-main-apk/release-verification/`。
 - Debug 主包位于 `app/build/outputs/apk/debug/app-debug.apk`，设备测试包位于 `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`。截图和本地运行日志位于 `build/evidence/android-ui/`。GitHub Actions 将本次提交的包与验证材料作为工作流产物归档。
 - 在 API 26 真机验证普通返回，在 API 34 及以上开启手势导航，验证快速提交、取消、叠层和脏草稿。记录设备、刷新率与构建类型。
