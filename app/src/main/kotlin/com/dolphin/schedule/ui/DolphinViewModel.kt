@@ -46,7 +46,7 @@ import org.json.JSONObject
 enum class NativePage(val title: String) {
     MANAGE("课表管理"),IMPORT("导入课表"),FILE_IMPORT("从文件导入"),TERM("学期与节次"),TIMES("上课时间"),BOOKS("教材"),
     HOME("主页显示"),APPEARANCE("外观"),BACKGROUND("背景图片"),SAFE_AREA("屏幕安全区"),NOTIFICATIONS("实时通知"),
-    NAVIGATION("导航与学校"),UPDATES("应用更新"),DATA("数据与备份"),ABOUT("关于")
+    NAVIGATION("导航与学校"),UPDATES("应用更新"),DATA("数据与备份"),CALENDAR("系统日历"),ABOUT("关于")
 }
 data class EditPlan(val original: Course?,val baseline: Schedule,val seed: Course,val inline: Boolean=false,val layoutFields: Boolean=false)
 class CourseCollision(val course: Course,val collisions: List<Course>): IllegalArgumentException("课程时间冲突")

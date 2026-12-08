@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 
 const read=file=>readFile(file,'utf8');
-const [manifest,gradle,properties,pkg,reader,extract,decoder]=await Promise.all([
+const [manifest,gradle,properties,pkg,reader,extract,decoder,calendarScreen]=await Promise.all([
  'app/src/main/AndroidManifest.xml','app/build.gradle.kts','gradle.properties','package.json',
  'app/src/main/kotlin/com/dolphin/schedule/data/LegacyDataReader.kt',
  'app/src/main/assets/academic/extract.js','app/src/main/kotlin/com/dolphin/schedule/importing/SpreadsheetDecoder.kt',
+ 'app/src/main/kotlin/com/dolphin/schedule/ui/settings/SystemCalendarScreen.kt',
 ].map(read));
 const version=properties.match(/^dolphinVersion=(\d+\.\d+\.\d+)\s*$/m)?.[1];
 assert.ok(version,'缺少统一应用版本');
@@ -15,7 +16,13 @@ assert.match(gradle,/dependsOn\(syncLegal, syncSpreadsheet\)/);
 assert.doesNotMatch(gradle,/buildUi|syncUi|vite|ui\/src/);
 assert.deepEqual(Object.keys(JSON.parse(pkg).dependencies),['@e965/xlsx']);
 const permissions=[...manifest.matchAll(/<uses-permission\b[^>]*android:name="([^"]+)"/g)].map(m=>m[1]).sort();
-assert.deepEqual(permissions,['android.permission.ACCESS_NETWORK_STATE','android.permission.INTERNET','android.permission.POST_NOTIFICATIONS','android.permission.POST_PROMOTED_NOTIFICATIONS','android.permission.RECEIVE_BOOT_COMPLETED']);
+assert.deepEqual(permissions,[
+ 'android.permission.ACCESS_NETWORK_STATE','android.permission.INTERNET','android.permission.POST_NOTIFICATIONS',
+ 'android.permission.POST_PROMOTED_NOTIFICATIONS','android.permission.READ_CALENDAR','android.permission.RECEIVE_BOOT_COMPLETED',
+ 'android.permission.WRITE_CALENDAR',
+]);
+assert.match(calendarScreen,/ActivityResultContracts\.RequestMultiplePermissions\(\)/);
+assert.match(calendarScreen,/permissions\.all \{ context\.checkSelfPermission\(it\)==PackageManager\.PERMISSION_GRANTED \}\)readCalendars\(\)\s+else request\.launch\(permissions\)/);
 assert.equal([...manifest.matchAll(/android.intent.category.LAUNCHER/g)].length,1);
 assert.match(manifest,/<activity android:name="\.NativeActivity"[\s\S]*?<category android:name="android.intent.category.LAUNCHER"/);
 assert.doesNotMatch(manifest,/MainActivity|ReminderReceiver|Calendar|android.intent.action.BOOT_COMPLETED|SCHEDULE_EXACT_ALARM/);

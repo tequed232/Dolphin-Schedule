@@ -51,7 +51,7 @@ fun NativeSettingsScreen(data: AppData,model: DolphinViewModel,bottomClearance: 
             Text(data.schedule.term.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
             Text("${data.schedule.courses.size} 门课程 · ${data.schedule.term.weeks} 周 · ${data.schedule.periods.size} 节",style=MaterialTheme.typography.bodyMedium)
         } } }
-        item { SettingsGroup("课表",listOf(NativePage.IMPORT,NativePage.MANAGE,NativePage.TERM,NativePage.TIMES,NativePage.BOOKS),model) }
+        item { SettingsGroup("课表",listOf(NativePage.IMPORT,NativePage.MANAGE,NativePage.TERM,NativePage.TIMES,NativePage.BOOKS,NativePage.CALENDAR),model) }
         item { SettingsGroup("显示",listOf(NativePage.HOME,NativePage.APPEARANCE,NativePage.NAVIGATION),model) }
         item { SettingsGroup("应用",listOf(NativePage.NOTIFICATIONS,NativePage.UPDATES,NativePage.DATA,NativePage.ABOUT),model) }
     }
@@ -99,6 +99,7 @@ fun NativeSettingsPage(page: NativePage,data: AppData,model: DolphinViewModel,on
             NativePage.NAVIGATION -> SchoolSettings(data,model)
             NativePage.NOTIFICATIONS -> NativeNotificationSettings(data,model)
             NativePage.DATA -> BackupSettings(data,model)
+            NativePage.CALENDAR -> SystemCalendarScreen(data.schedule)
             NativePage.UPDATES -> NativeUpdateScreen(model.support,model::message)
             NativePage.ABOUT -> NativeAboutScreen(model::openGuide,{model.open(NativePage.UPDATES)},model::message)
         }
