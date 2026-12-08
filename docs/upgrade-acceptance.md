@@ -29,6 +29,7 @@ Android Debug 主包与设备测试包构建、Node 检查、Lint 和 119 个 JV
 - 放弃教务候选时，SQLite 成功移除待确认记录后才关闭预览。API 35 专项用 SQLite 触发器模拟写入失败，核对预览、待确认记录和现有课表均保留，随后重试成功。另模拟重建页面，核对数据库有候选时可从数据库恢复、已放弃的旧候选无法通过残留草稿恢复，以及旧版首次升级可迁移本地草稿。9 项专项通过，日志和确认导入截图位于 `build/evidence/android-ui/academic-discard/`。
 - 本轮主体 App 的 API 35 全量回归 95 项中 94 项通过，1 项旧 WebView 用例按环境假设跳过。121 项 JVM 测试、Android Lint、APK 签名校验和冷启动通过。全量日志为 `build/evidence/android-ui/academic-discard/emulator-final-instrumentation.txt`。
 - API 28 的 Chrome WebView 69.0.3497.100 通过 6 项教务用例，包括隔离进程、无登录会话时的 JobService 报告和警示关闭。系统浏览成功到达学校统一身份认证页面，实际登录及导入需授权账户。最初把现代主界面用例也放入 API 28 组时，2 项被这些用例已有的设备型号准入保护拒绝，现代主界面用例已在 API 35 完成。真实校园登录、大节次复选框开启后的重新查询及 WebView 114 需现场验证。
+- 日周对照版本的同一份 Debug APK 在新建的 API 28 隔离模拟器补测通过 6 项旧 WebView 教务用例，包含 API 35 全量回归跳过的独立进程 JobService 测试。核对了与 API 35 回归记录一致的 APK SHA-256。日志和警示截图位于 `build/evidence/android-ui/latest-api28/`。
 
 ## 课表变更预览
 
@@ -50,6 +51,7 @@ Android Debug 主包与设备测试包构建、Node 检查、Lint 和 119 个 JV
 
 ## 产物和真机检查
 
+- 本地 `:app:assembleRelease :app:lintRelease` 通过，R8 混淆和资源压缩产出 `app/build/outputs/apk/release/app-release-unsigned.apk`。将副本用本机 Android Debug 证书签名后，仅安装到新建的 API 28 隔离模拟器验证首次引导、原生首页和冷重启后保留引导完成状态。正式发行签名配置在工作站缺失，正式包覆装验收待发行证书。构建日志、签名与 SHA-256 记录位于 `build/evidence/android-main-apk/release-verification/`。
 - Debug 主包位于 `app/build/outputs/apk/debug/app-debug.apk`，设备测试包位于 `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`。截图和本地运行日志位于 `build/evidence/android-ui/`。GitHub Actions 将本次提交的包与验证材料作为工作流产物归档。
 - 在 API 26 真机验证普通返回，在 API 34 及以上开启手势导航，验证快速提交、取消、叠层和脏草稿。记录设备、刷新率与构建类型。
 - 在正常和大字体、横屏及深浅主题下验证日期栏、系统安全区、滑杆可触范围和课程完整名称。使用 FrameMetrics 记录连续切换、长按及拖动的实际帧耗时，补齐录屏。
