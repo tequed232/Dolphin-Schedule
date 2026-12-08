@@ -136,7 +136,7 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
                         val x=width*placedCourse.lane+columnWidth*(preview.day-date.dayOfWeek.value)
                         val card=Modifier.offset(x=x,y=top[preview.start-1].dp).width(width).height(span.dp).padding(2.dp)
                         if(compact)LayoutCourse(course,data.schedule,date,rows,with(density) { columnWidth.toPx() },model,drag,card,reducedMotion)
-                        else CourseCard(course,data.schedule,{model.show(course,date)},card,compact=false,onLongClick={model.startEdit(data,course,day=date,inline=true)})
+                        else CourseCard(course,data.schedule,{origin -> model.show(course,date,origin)},card,compact=false,onLongClick={model.startEdit(data,course,day=date,inline=true)})
                     } }
                 }
             } }

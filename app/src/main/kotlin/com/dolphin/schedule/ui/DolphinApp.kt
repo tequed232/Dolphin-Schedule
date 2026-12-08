@@ -173,7 +173,9 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                     SmallFloatingActionButton(onClick={model.navigate(next.course)},modifier=Modifier.align(Alignment.BottomEnd).padding(end=20.dp,bottom=80.dp+safeBottom).semantics { contentDescription="导航课程" },containerColor=MaterialTheme.colorScheme.primaryContainer) { HomeSymbol(HomeIcon.NAVIGATE) }
                                 }
                             }
-                            model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let { CourseDetails(it,value,model) } }
+                            model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let {
+                                key(id) { CourseDetails(it,value,model,performance.reduced) }
+                            } }
                             model.edit?.let { plan -> key(plan.seed.id) { CourseEditor(plan,value,model) } }
                             model.periodEdit?.let { plan -> key(plan.index) { PeriodEditor(plan,model) } }
                             if(model.books.open)NativeBookEditor(model.books,value.settings)

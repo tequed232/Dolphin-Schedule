@@ -3,6 +3,7 @@ package com.dolphin.schedule.ui
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Base64
+import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -57,7 +58,14 @@ class NativeHomeStyleTest {
         compose.onNodeWithTag("home-next-course").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { compose.onNodeWithText("编辑课程").isDisplayed() }
         compose.onNodeWithText("编辑课程").assertIsDisplayed()
-        compose.activityRule.scenario.onActivity { model.detailId=null }
+        compose.runOnIdle {
+            val origin = checkNotNull(model.detailOrigin)
+            assertTrue(origin.bounds.width > 0f && origin.bounds.height > 0f)
+        }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5_000) { model.detailId == null }
+        compose.onNodeWithTag("home-next-course").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(date, model.selectedDate) }
         val heading=compose.onNodeWithText("日课表").captureToImage().toPixelMap()
         assertTrue("深色界面标题应使用浅色文字",(0 until heading.width).any { x -> (0 until heading.height).any { y -> heading[x,y].let { it.red>.8f && it.green>.8f && it.blue>.8f } } })
         saveScreen("native-preserved-home-dark.png")
@@ -91,7 +99,8 @@ class NativeHomeStyleTest {
         compose.onNodeWithText("取消").performClick()
         compose.onNodeWithText("课表管理").performClick()
         compose.runOnIdle { assertEquals(NativePage.MANAGE,model.pages.last()) }
-        compose.activityRule.scenario.onActivity { model.back();model.selectDate(date) }
+        compose.onNodeWithText("返回",useUnmergedTree=false).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(model.pages.isEmpty());model.selectDate(date) }
         saveScreen("native-preserved-home-light-large.png")
         runBlocking { repository.update { it.copy(settings=it.settings.copy(showWeekend=true)) } }
         compose.onNodeWithContentDescription("平铺").performClick()

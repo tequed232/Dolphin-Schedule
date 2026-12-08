@@ -10,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -27,11 +29,22 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CourseDetails(course: Course,data: AppData,model: DolphinViewModel) {
+fun CourseDetails(course: Course,data: AppData,model: DolphinViewModel,reducedMotion: Boolean=false) {
     var deleting by rememberSaveable(course.id) { mutableStateOf(false) }
     // 详情内容较长时直接展开，让滚动区域与屏幕内的实际可用高度一致。
     val sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)
-    ModalBottomSheet(onDismissRequest={model.detailId=null},sheetState=sheetState,containerColor=MaterialTheme.colorScheme.surface) {
+    val windowSize = LocalWindowInfo.current.containerSize
+    val initialWindowSize = remember { windowSize }
+    val origin = model.detailOrigin.takeUnless { reducedMotion || windowSize != initialWindowSize }
+    val surface = MaterialTheme.colorScheme.surface
+    val motion = if (origin == null) Modifier else courseDetailMotion(origin, sheetState, surface)
+    ModalBottomSheet(
+        onDismissRequest={if (model.detailId == course.id) model.detailId=null},
+        modifier=motion,
+        sheetState=sheetState,
+        containerColor=if (origin == null) surface else Color.Transparent,
+        contentColor=MaterialTheme.colorScheme.onSurface,
+    ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=24.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Text(course.name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
             DetailLine("时间",coursePeriod(course,data.schedule))

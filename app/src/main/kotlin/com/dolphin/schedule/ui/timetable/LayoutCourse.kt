@@ -72,6 +72,7 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
     var pressing by remember { mutableStateOf(false) }
     val holdProgress=rememberHoldProgress(pressing)
     val ringColor=MaterialTheme.colorScheme.primary
+    val courseColor=coursePalette(course.color).first
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     fun window(point: Offset)=coordinates?.takeIf { it.isAttached }?.localToWindow(point) ?: Offset.Unspecified
     fun begin(edge: LayoutEdge,point: Offset,global: Offset=window(point)): Boolean {
@@ -85,7 +86,7 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
     fun cancel() { if(drag.active){drag.stop();controller.cancelGesture()} }
     fun activate() {
         if(controller.selectedId==course.id)model.editLayoutFields()
-        else if(controller.selectedId==null)model.show(course,date)
+        else if(controller.selectedId==null)model.show(course,date,coordinates.courseDetailOrigin(courseColor,16.dp))
     }
     fun step(edge: LayoutEdge,day: Int,vertical: Float): Boolean {
         if(!controller.begin(schedule,course,date,edge))return false
@@ -128,7 +129,7 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
         )
     }) {
         val shape=RoundedCornerShape((16f+4f*lift.value).dp)
-        CourseCard(if(shown.name.isBlank())shown.copy(name="临时课程草稿") else shown,schedule,::activate,Modifier.fillMaxSize().coursePressScale(pressing).graphicsLayer {
+        CourseCard(if(shown.name.isBlank())shown.copy(name="临时课程草稿") else shown,schedule,{ activate() },Modifier.fillMaxSize().coursePressScale(pressing).graphicsLayer {
             // 只抬升绘制内容，触点与吸附计算仍使用原始课表坐标。
             this.shape=shape
             shadowElevation=8.dp.toPx()*lift.value

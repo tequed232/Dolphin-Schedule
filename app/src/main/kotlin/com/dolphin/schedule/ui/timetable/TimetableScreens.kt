@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
@@ -105,7 +107,7 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             if(other.isNotEmpty())item {
                 var expanded by rememberSaveable(date.toString()) { mutableStateOf(false) }
                 TextButton(onClick={expanded=!expanded}) { Text(if(expanded) "收起其他周课程" else "查看其他周课程 · ${other.size}") }
-                if(expanded)Column(verticalArrangement=Arrangement.spacedBy(8.dp)) { other.forEach { c -> CourseCard(c,data.schedule,{model.show(c)},Modifier.fillMaxWidth()) } }
+                if(expanded)Column(verticalArrangement=Arrangement.spacedBy(8.dp)) { other.forEach { c -> CourseCard(c,data.schedule,{origin -> model.show(c,null,origin)},Modifier.fillMaxWidth()) } }
             }
         }
     }
@@ -212,18 +214,21 @@ private class WeekBrowseGesture {
 }
 
 @Composable
-fun CourseCard(course: Course,schedule: Schedule,onClick: ()->Unit,modifier: Modifier=Modifier,compact: Boolean=false,onLongClick: (() -> Unit)?=null,interactive: Boolean=true,contentPadding: PaddingValues=PaddingValues(horizontal=if(compact)6.dp else 16.dp,vertical=if(compact)8.dp else 16.dp),shape: Shape=RoundedCornerShape(if(compact)16.dp else 20.dp)) {
+internal fun CourseCard(course: Course,schedule: Schedule,onClick: (CourseDetailOrigin?)->Unit,modifier: Modifier=Modifier,compact: Boolean=false,onLongClick: (() -> Unit)?=null,interactive: Boolean=true,contentPadding: PaddingValues=PaddingValues(horizontal=if(compact)6.dp else 16.dp,vertical=if(compact)8.dp else 16.dp),shape: Shape=RoundedCornerShape(if(compact)16.dp else 20.dp)) {
     val colors=coursePalette(course.color)
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val tracked = if (interactive) modifier.onGloballyPositioned { coordinates=it } else modifier
+    val select = { onClick(coordinates.courseDetailOrigin(colors.first,if(compact)16.dp else 20.dp)) }
     val cardModifier=when {
         !interactive -> modifier
-        onLongClick==null -> modifier.combinedClickable(onClick=onClick)
+        onLongClick==null -> tracked.combinedClickable(onClick=select)
         else -> {
             val interaction=remember { MutableInteractionSource() }
             val pressed by interaction.collectIsPressedAsState()
             val progress=rememberHoldProgress(pressed)
-            modifier.combinedClickable(
+            tracked.combinedClickable(
                 interactionSource=interaction,indication=LocalIndication.current,
-                onClick=onClick,onLongClick=onLongClick,
+                onClick=select,onLongClick=onLongClick,
             ).coursePressScale(pressed).drawWithContent {
                 drawContent()
                 if(pressed)drawHoldProgress(progress.value,colors.second)
@@ -261,7 +266,7 @@ fun NativeSearchScreen(data: AppData,model: DolphinViewModel,bottomClearance: an
         Text("${results.size} 门课程",Modifier.padding(vertical=16.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp+bottomClearance)) {
             items(results,key={it.id}) { c ->
-                Column { CourseCard(c,data.schedule,{model.show(c)},Modifier.fillMaxWidth());Text("${WeekNames[c.day-1]} · ${if(c.specificDate!=null)c.specificDate else "第 ${compactWeeks(c.weeks).ifBlank { "无" }} 周"}",Modifier.padding(start=16.dp,top=5.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                Column { CourseCard(c,data.schedule,{origin -> model.show(c,null,origin)},Modifier.fillMaxWidth());Text("${WeekNames[c.day-1]} · ${if(c.specificDate!=null)c.specificDate else "第 ${compactWeeks(c.weeks).ifBlank { "无" }} 周"}",Modifier.padding(start=16.dp,top=5.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if(results.isEmpty())item { Text(if(query.isBlank())"还没有课程，添加后即可在这里查找。" else "没有找到相关课程",Modifier.padding(vertical=30.dp),color=MaterialTheme.colorScheme.onSurfaceVariant) }
         }

@@ -24,6 +24,7 @@ import com.dolphin.schedule.ui.books.BookController
 import com.dolphin.schedule.ui.MainTab
 import com.dolphin.schedule.ui.notifications.NotificationController
 import com.dolphin.schedule.ui.support.SupportController
+import com.dolphin.schedule.ui.timetable.CourseDetailOrigin
 import com.dolphin.schedule.ui.timetable.LayoutController
 import com.dolphin.schedule.ui.timetable.PeriodEditPlan
 import java.io.File
@@ -51,6 +52,7 @@ enum class NativePage(val title: String) {
 data class EditPlan(val original: Course?,val baseline: Schedule,val seed: Course,val inline: Boolean=false,val layoutFields: Boolean=false)
 class CourseCollision(val course: Course,val collisions: List<Course>): IllegalArgumentException("课程时间冲突")
 internal data class AppNotice(val text: String,val calendarAction: Boolean=false)
+private data class CourseDetailRequest(val id: String, val origin: CourseDetailOrigin? = null)
 
 class DolphinViewModel(application: Application,private val saved: SavedStateHandle): AndroidViewModel(application) {
     val repository=NativeRepository.get(application)
@@ -63,7 +65,11 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     val pages=mutableStateListOf<NativePage>()
     var periodEdit by mutableStateOf<PeriodEditPlan?>(null)
     fun openPeriod(schedule: Schedule,index: Int) { layout.exit();if(index in schedule.periods.indices)periodEdit=PeriodEditPlan(schedule,index) }
-    var detailId by mutableStateOf<String?>(null)
+    private var detail by mutableStateOf<CourseDetailRequest?>(null)
+    var detailId: String?
+        get() = detail?.id
+        set(id) { detail = id?.let { CourseDetailRequest(it) } }
+    internal val detailOrigin get() = detail?.origin
     var edit by mutableStateOf<EditPlan?>(null);private set
     var collision by mutableStateOf<CourseCollision?>(null)
     var busy by mutableStateOf(false);private set
@@ -201,7 +207,12 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     }
     private fun popPage() { pages.removeAt(pages.lastIndex);savePages() }
     private fun savePages() { saved["pages"]=ArrayList(pages.map { it.name }) }
-    fun show(course: Course,date: LocalDate?=null) { layout.exit();date?.let(::selectDate);detailId=course.id }
+    fun show(course: Course,date: LocalDate?=null) = show(course,date,null)
+    internal fun show(course: Course,date: LocalDate?,origin: CourseDetailOrigin?) {
+        layout.exit()
+        date?.let(::selectDate)
+        detail = CourseDetailRequest(course.id, origin)
+    }
     fun startEdit(data: AppData,course: Course?=null,temporary: Boolean=false,start: Int=1,day: LocalDate=selectedDate,inline: Boolean=false) {
         layout.exit()
         detailId=null

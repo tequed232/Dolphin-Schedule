@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -132,7 +134,14 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
 @Composable
 internal fun NextCourseCard(value: HomeCourse,data: AppData,model: DolphinViewModel) {
     val c=value.course
-    Surface(onClick={model.show(c)},shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer,modifier=Modifier.fillMaxWidth().testTag("home-next-course")) {
+    val color=MaterialTheme.colorScheme.primaryContainer
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    Surface(
+        onClick={model.show(c,null,coordinates.courseDetailOrigin(color,24.dp))},
+        shape=RoundedCornerShape(24.dp),
+        color=color,
+        modifier=Modifier.fillMaxWidth().onGloballyPositioned { coordinates=it }.testTag("home-next-course"),
+    ) {
         Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.primary) { Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) { HomeSymbol(HomeIcon.CLOCK) } }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
