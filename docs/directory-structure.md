@@ -15,10 +15,12 @@ Dolphin-Schedule/
 │     │  ├─ kotlin/com/dolphin/schedule/
 │     │  │  ├─ NativeActivity.kt
 │     │  │  ├─ notifications/        系统行程卡片、令牌与接收器
+│     │  │  ├─ widget/               课表小组件、显示配置与桌面交互
+│     │  │  ├─ calendar/             系统日历导入、更新与同步记录
 │     │  │  ├─ maps/                 地图客户端调起与网页回退
 │     │  │  ├─ ui/
 │     │  │  │  ├─ timetable/         课表、日期、课程详情与拖动
-│     │  │  │  ├─ settings/          设置首页与设置图标
+│     │  │  │  ├─ settings/          设置首页、设置图标与系统日历页面
 │     │  │  │  ├─ appearance/        主题、背景与安全区页面
 │     │  │  │  ├─ books/             教材管理与编辑
 │     │  │  │  ├─ importing/         教务与文件导入界面
@@ -75,6 +77,9 @@ Kotlin 主源码、JVM 测试和设备测试分别统一位于 `src/main/kotlin/
 | `ui/DolphinViewModel.kt` | 一级导航、选中日期、课程编辑和功能控制器 | 跨页面状态及用户意图 |
 | `ui/timetable/TimetableScreens.kt` / `TimetableBody.kt` | 列表和平铺、时间轴与课程布局 | 原生绘制、滚动和手势 |
 | `ui/timetable/LayoutCourse.kt` / `LayoutController.kt` | 长按预览、把手、滚动和确认保存 | 手势状态与业务规则分离 |
+| `ui/timetable/CourseDetailMotion.kt` | 课程卡片与详情面板的容器过渡 | 容器绘制与课程编辑分离 |
+| `widget/` | 小组件内容、实例选项、翻页及深链 | 读取已提交课表，按实例保存设置 |
+| `calendar/` / `ui/settings/SystemCalendarScreen.kt` | 系统日历预览、写入、更新、删除及同步记录 | 日历读写与设置界面分离 |
 | `ui/books/` / `ui/appearance/` / `ui/support/` | 教材、外观、更新、关于和引导 | 各功能页面及状态 |
 | `ui/common/DolphinSymbols.kt` / `DolphinMotion.kt` | 本地图标着色、动效曲线与时长 | 统一视觉参数，不引入网络字体 |
 | `ui/navigation/PredictivePageBack.kt` | 系统返回进度、取消复原与返回交接 | 完成手势才调用现有返回规则，不直接丢弃草稿 |
