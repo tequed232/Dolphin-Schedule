@@ -105,6 +105,11 @@ class NativeRepository internal constructor(context: Context,private val legacyR
         }
     }
     private fun read(db: SQLiteDatabase): StoredData?=db.rawQuery("SELECT payload,revision FROM app_state WHERE id=1",null).use { rows -> if(rows.moveToFirst()) StoredData(AppDataCodec.decode(rows.getString(0)),rows.getLong(1)) else null }
+    internal suspend fun widgetData(): AppData?=withContext(Dispatchers.IO) {
+        mutex.withLock {
+            if(app.getDatabasePath("dolphin-native.db").isFile)read(helper.readableDatabase)?.data else null
+        }
+    }
     private fun publish(snapshot: StoredData) {
         mutable.value=RepositoryState.Ready(snapshot)
         app.sendBroadcast(android.content.Intent(app.packageName+".DATA_CHANGED").setPackage(app.packageName))

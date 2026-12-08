@@ -1,0 +1,4 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="248dp" android:minHeight="240dp" android:targetCellWidth="4" android:targetCellHeight="4"
+    android:initialLayout="@layout/widget_timetable" android:updatePeriodMillis="0"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>
