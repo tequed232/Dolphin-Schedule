@@ -1,4 +1,6 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="112dp" android:minHeight="112dp" android:targetCellWidth="2" android:targetCellHeight="2"
     android:initialLayout="@layout/widget_timetable" android:updatePeriodMillis="0"
+    android:configure="com.dolphin.schedule.widget.WidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>

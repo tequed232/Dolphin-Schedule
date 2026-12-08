@@ -1,5 +1,6 @@
 package com.dolphin.schedule.widget
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
@@ -7,12 +8,14 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dolphin.schedule.NativeActivity
@@ -64,21 +67,23 @@ class TimetableWidgetTest {
         val course=Course(id="today-widget",name="合成今日课",room="A101",day=today.dayOfWeek.value,start=1,end=2,weeks=listOf(1),specificDate=today.toString(),temporary=true)
         val next=course.copy(id="tomorrow-widget",name="合成明日课",day=tomorrow.dayOfWeek.value,specificDate=tomorrow.toString())
         val schedule=defaultSchedule().copy(term=Term("小组件学期",firstMonday(today.toString()).toString(),3),courses=listOf(course,next))
-        runBlocking { repository.update { it.copy(onboarded=true,schedule=schedule) } }
+        runBlocking { repository.update { it.copy(onboarded=true,schedule=schedule,settings=it.settings.copy(mode="dark",dynamicColor=false)) } }
         val manager=AppWidgetManager.getInstance(context)
         val activity=instrumentation.startActivitySync(Intent(context,NativeActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as NativeActivity
         val model=onMain { ViewModelProvider(activity)[DolphinViewModel::class.java] }
-        val host=onMain { AppWidgetHost(activity,23467).apply { startListening() } }
-        fun bind(provider: Class<*>,height: Int): AppWidgetHostView = onMain {
+        var host=onMain { AppWidgetHost(activity,23467).apply { startListening() } }
+        fun bind(provider: Class<*>,height: Int,width: Int=300): AppWidgetHostView = onMain {
             val id=host.allocateAppWidgetId()
             val info=ComponentName(context,provider)
             val options=Bundle().apply {
-                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,300)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,width)
                 putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,height)
             }
             assertTrue(manager.bindAppWidgetIdIfAllowed(id,info,options))
-            host.createView(activity,id,requireNotNull(manager.getAppWidgetInfo(id)))
+            val infoFromProvider=requireNotNull(manager.getAppWidgetInfo(id))
+            assertEquals(WidgetSettingsActivity::class.java.name,infoFromProvider.configure.className)
+            host.createView(activity,id,infoFromProvider)
         }
         fun titles(view: View): List<String> = when(view) {
             is TextView -> listOf(view.text.toString())
@@ -86,6 +91,39 @@ class TimetableWidgetTest {
             else -> emptyList()
         }
         fun includes(view: View,title: String)=onMain { title in titles(view) }
+        val automation=instrumentation.uiAutomation
+        val services=automation.serviceInfo
+        val previousFlags=services.flags
+        services.flags=previousFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo=services
+        fun findText(node: AccessibilityNodeInfo?,label: String): AccessibilityNodeInfo? {
+            node ?: return null
+            if(node.text?.toString()==label || node.contentDescription?.toString()==label)return node
+            for(index in 0 until node.childCount)findText(node.getChild(index),label)?.let { return it }
+            return null
+        }
+        fun clickSetting(label: String) {
+            await("没有找到小组件配置项：$label") {
+                val labelNode=findText(automation.rootInActiveWindow,label)
+                    ?: automation.windows.firstNotNullOfOrNull { findText(it.root,label) } ?: return@await false
+                var button: AccessibilityNodeInfo?=labelNode
+                while(button!=null && !button.isClickable)button=button.parent
+                if(button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true)true
+                else {
+                    val bounds=android.graphics.Rect()
+                    labelNode.getBoundsInScreen(bounds)
+                    if(bounds.isEmpty)false
+                    else {
+                        instrumentation.sendPointerSync(android.view.MotionEvent.obtain(SystemClock.uptimeMillis(),SystemClock.uptimeMillis(),
+                            android.view.MotionEvent.ACTION_DOWN,bounds.exactCenterX(),bounds.exactCenterY(),0))
+                        instrumentation.sendPointerSync(android.view.MotionEvent.obtain(SystemClock.uptimeMillis(),SystemClock.uptimeMillis(),
+                            android.view.MotionEvent.ACTION_UP,bounds.exactCenterX(),bounds.exactCenterY(),0))
+                        true
+                    }
+                }
+            }
+        }
+        fun widgetColor(view: AppWidgetHostView)=onMain { view.findViewById<TextView>(R.id.widget_title).currentTextColor }
         fun capture(view: View,name: String,widthDp: Int,heightDp: Int)=onMain {
             val density=context.resources.displayMetrics.density
             val width=(widthDp*density).toInt()
@@ -102,13 +140,27 @@ class TimetableWidgetTest {
             val dayA=bind(DayScheduleWidget::class.java,160)
             val dayB=bind(DayScheduleWidget::class.java,160)
             val week=bind(WeekScheduleWidget::class.java,300)
-            val nextCard=bind(NextCourseWidget::class.java,150)
+            val nextCard=bind(NextCourseWidget::class.java,150,146)
             await("已绑定的小组件没有显示课表") { includes(dayA,course.name) && includes(dayB,course.name) && includes(week,course.name) &&
                 (includes(nextCard,"下一节课") || includes(nextCard,"正在上课")) }
             assertTrue(onMain { titles(nextCard).any { it.endsWith("\nA101") } })
             capture(nextCard,"next",146,150)
             capture(dayA,"day",300,160)
             capture(week,"week",300,300)
+            onMain { assertTrue(dayA.findViewById<View>(R.id.widget_settings).performClick()) }
+            clickSetting("浅色")
+            clickSetting("显示教室")
+            clickSetting("应用")
+            await("单独配置的小组件未切换到浅色") { widgetColor(dayA)==Color.rgb(0,92,99) }
+            assertEquals(Color.rgb(145,220,223),widgetColor(dayB))
+            assertFalse(onMain { titles(dayA).any { it.contains("A101") } })
+            assertTrue(onMain { titles(dayB).any { it.contains("A101") } })
+            onMain { assertTrue(week.findViewById<View>(R.id.widget_settings).performClick()) }
+            clickSetting("显示周末")
+            clickSetting("应用")
+            await("周视图没有隐藏周末") {
+                onMain { week.findViewById<View>(R.id.widget_week_6).visibility==View.GONE && week.findViewById<View>(R.id.widget_week_7).visibility==View.GONE }
+            }
             onMain { assertTrue(dayA.findViewById<View>(R.id.widget_next).performClick()) }
             await("日课表未切换到明天") { includes(dayA,next.name) }
             assertTrue(includes(dayB,course.name))
@@ -125,14 +177,23 @@ class TimetableWidgetTest {
             await("删除课程后小组件仍显示旧内容") { includes(dayB,"当天无课") && !includes(dayB,renamed.name) }
             onMain { model.selectDate(tomorrow);assertTrue(savedLink.performClick()) }
             await("失效链接未回退到对应日期") { onMain { model.selectedDate==today && model.detailId==null } }
-            onMain {
-                val id=dayA.appWidgetId
-                assertNotNull(context.getSharedPreferences("timetable-widgets",0).getString("date-$id",null))
-                host.deleteAppWidgetId(id)
+            val id=dayA.appWidgetId
+            val replacementHostView=onMain {
+                host.stopListening()
+                host=AppWidgetHost(activity,23467).apply { startListening() }
+                host.createView(activity,id,requireNotNull(manager.getAppWidgetInfo(id)))
             }
-            await("删除小组件后仍保留实例日期") { !context.getSharedPreferences("timetable-widgets",0).contains("date-${dayA.appWidgetId}") }
+            await("宿主重建后没有恢复日期和显示配置") { includes(replacementHostView,next.name) && widgetColor(replacementHostView)==Color.rgb(0,92,99) }
+            assertFalse(onMain { titles(replacementHostView).any { it.contains("A101") } })
+            onMain { host.deleteAppWidgetId(id) }
+            await("删除小组件后仍保留实例的日期或显示配置") {
+                val saved=context.getSharedPreferences("timetable-widgets",0)
+                listOf("date","theme","room","weekend").none { saved.contains("$it-$id") }
+            }
         } finally {
             onMain { host.stopListening();host.deleteHost();activity.finishAndRemoveTask() }
+            services.flags=previousFlags
+            automation.serviceInfo=services
             binding("revokebind")
             runBlocking { repository.update { original } }
         }

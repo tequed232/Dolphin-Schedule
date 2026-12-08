@@ -27,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class NextCourseWidget: TimetableWidget(WidgetKind.NEXT)
 class DayScheduleWidget: TimetableWidget(WidgetKind.DAY)
@@ -44,7 +45,7 @@ abstract class TimetableWidget internal constructor(private val kind: WidgetKind
     override fun onDeleted(context: Context,ids: IntArray) {
         WidgetUpdates.run(goAsync()) {
             val edit=WidgetUpdates.preferences(context).edit()
-            ids.forEach { edit.remove("date-$it") }
+            ids.forEach { edit.remove("date-$it").remove("theme-$it").remove("room-$it").remove("weekend-$it") }
             edit.apply()
             WidgetUpdates.refreshClock(context,WidgetUpdates.read(context))
         }
@@ -83,7 +84,7 @@ class WidgetRefreshReceiver: BroadcastReceiver() {
     }
 }
 
-private object WidgetUpdates {
+internal object WidgetUpdates {
     const val NAVIGATE="com.dolphin.schedule.widget.NAVIGATE"
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private val lock=Mutex()
@@ -99,6 +100,29 @@ private object WidgetUpdates {
     }
 
     fun preferences(context: Context)=context.getSharedPreferences("timetable-widgets",Context.MODE_PRIVATE)
+
+    fun kindFor(context: Context,provider: ComponentName?): WidgetKind? =
+        providers.firstOrNull { (_,type) -> ComponentName(context,type)==provider }?.first
+
+    fun options(context: Context,id: Int): WidgetDisplayOptions {
+        val store=preferences(context)
+        val theme=WidgetTheme.entries.firstOrNull { it.name==store.getString("theme-$id",null) } ?: WidgetTheme.APP
+        return WidgetDisplayOptions(theme,store.getBoolean("room-$id",true),store.getBoolean("weekend-$id",true))
+    }
+
+    suspend fun saveOptions(context: Context,id: Int,options: WidgetDisplayOptions): Boolean=withContext(Dispatchers.IO) {
+        lock.withLock {
+            val manager=AppWidgetManager.getInstance(context)
+            val provider=manager.getAppWidgetInfo(id)?.provider ?: return@withLock false
+            val kind=kindFor(context,provider) ?: return@withLock false
+            if(!preferences(context).edit().putString("theme-$id",options.theme.name)
+                .putBoolean("room-$id",options.showRoom).putBoolean("weekend-$id",options.showWeekend).commit())return@withLock false
+            val data=read(context)
+            render(context,manager,provider,id,kind,data,LocalDateTime.now())
+            refreshClock(context,data)
+            true
+        }
+    }
 
     suspend fun read(context: Context)=runCatching { NativeRepository.get(context).widgetData() }.getOrNull()
 
@@ -156,16 +180,27 @@ private object WidgetUpdates {
 
     fun render(context: Context,manager: AppWidgetManager,provider: ComponentName,id: Int,kind: WidgetKind,data: AppData?,now: LocalDateTime) {
         val date=pinnedDate(context,id,kind,now.toLocalDate())
-        val palette=palette(context,data)
+        val options=options(context,id)
+        val dimensions=manager.getAppWidgetOptions(id)
+        val compactNext=kind==WidgetKind.NEXT && dimensions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,140)<172
+        val palette=palette(context,data,options.theme)
         val snapshot=data?.let { widgetSnapshot(it.schedule,kind,date,now) }
         val views=RemoteViews(context.packageName,R.layout.widget_timetable)
         views.removeAllViews(R.id.widget_content)
+        views.setViewVisibility(R.id.widget_bottom,if(compactNext)View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_navigation,View.GONE)
+        views.setViewVisibility(R.id.widget_settings,if(compactNext)View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.widget_small_settings,if(compactNext)View.VISIBLE else View.GONE)
         views.setInt(R.id.widget_surface,"setBackgroundResource",if(palette.dark)R.drawable.widget_background_dark else R.drawable.widget_background)
         views.setTextViewText(R.id.widget_title,snapshot?.heading ?: "海豚课表")
-        for(view in intArrayOf(R.id.widget_title,R.id.widget_refresh,R.id.widget_date,R.id.widget_previous,R.id.widget_next,R.id.widget_navigation))views.setTextColor(view,palette.accent)
+        for(view in intArrayOf(R.id.widget_title,R.id.widget_refresh,R.id.widget_settings,R.id.widget_small_settings,R.id.widget_date,R.id.widget_previous,R.id.widget_next,R.id.widget_navigation))views.setTextColor(view,palette.accent)
         views.setOnClickPendingIntent(R.id.widget_title,open(context,id,date,week=kind==WidgetKind.WEEK))
         views.setOnClickPendingIntent(R.id.widget_refresh,action(context,provider,id,"refresh"))
+        val settings=Intent(context,WidgetSettingsActivity::class.java).setData(Uri.parse("dolphin-widget://settings/$id"))
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id)
+        val configure=PendingIntent.getActivity(context,0,settings,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        views.setOnClickPendingIntent(R.id.widget_settings,configure)
+        views.setOnClickPendingIntent(R.id.widget_small_settings,configure)
         views.setViewVisibility(R.id.widget_date_controls,if(kind==WidgetKind.NEXT)View.GONE else View.VISIBLE)
         if(kind!=WidgetKind.NEXT) {
             val end=if(kind==WidgetKind.WEEK)"–${date.plusDays(6).coerceAtMost(lastWidgetDate).let { "${it.monthValue}/${it.dayOfMonth}" }}" else ""
@@ -179,7 +214,7 @@ private object WidgetUpdates {
             views.setOnClickPendingIntent(R.id.widget_next,action(context,provider,id,"next"))
             views.setOnClickPendingIntent(R.id.widget_date,action(context,provider,id,"today"))
         }
-        val height=manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,if(kind==WidgetKind.WEEK)240 else 120)
+        val height=dimensions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,if(kind==WidgetKind.WEEK)240 else 120)
         when {
             snapshot==null -> views.addView(R.id.widget_content,row(context,palette,"打开海豚课表","课表将在首次保存后显示",target=open(context,id,date)))
             kind==WidgetKind.NEXT -> {
@@ -187,8 +222,9 @@ private object WidgetUpdates {
                 if(course==null)views.addView(R.id.widget_content,row(context,palette,"暂时没有课程","",target=open(context,id,date)))
                 else {
                     val day=if(course.date==date)"" else "${course.date.monthValue}/${course.date.dayOfMonth} "
-                    views.addView(R.id.widget_content,row(context,palette,course.name,listOf(day+course.time,course.room).filter(String::isNotBlank).joinToString("\n"),target=open(context,id,course.date,course.id),expanded=true))
+                    views.addView(R.id.widget_content,row(context,palette,course.name,listOf(day+course.time,course.room.takeIf { options.showRoom }.orEmpty()).filter(String::isNotBlank).joinToString("\n"),target=open(context,id,course.date,course.id),expanded=true))
                     if(course.room.isNotBlank()) {
+                        views.setViewVisibility(R.id.widget_bottom,View.VISIBLE)
                         views.setViewVisibility(R.id.widget_navigation,View.VISIBLE)
                         views.setOnClickPendingIntent(R.id.widget_navigation,open(context,id,course.date,course.id,navigate=true))
                     }
@@ -199,7 +235,7 @@ private object WidgetUpdates {
                 val limit=((height-80)/34).coerceIn(1,8)
                 if(courses.isEmpty())views.addView(R.id.widget_content,row(context,palette,"当天无课","",target=open(context,id,date)))
                 courses.take(limit).forEach { course ->
-                    views.addView(R.id.widget_content,row(context,palette,course.name,listOf(course.time,course.room).filter(String::isNotBlank).joinToString(" · "),target=open(context,id,date,course.id)))
+                    views.addView(R.id.widget_content,row(context,palette,course.name,listOf(course.time,course.room.takeIf { options.showRoom }.orEmpty()).filter(String::isNotBlank).joinToString(" · "),target=open(context,id,date,course.id)))
                 }
                 if(courses.size>limit)views.addView(R.id.widget_content,row(context,palette,"另有 ${courses.size-limit} 门","",target=open(context,id,date),compact=true))
             }
@@ -208,6 +244,10 @@ private object WidgetUpdates {
                 val limit=((height-108)/29).coerceIn(2,8)
                 snapshot.days.forEachIndexed { index,day ->
                     val column=columns[index]
+                    if(!options.showWeekend && day.date.dayOfWeek.value>5) {
+                        week.setViewVisibility(column,View.GONE)
+                        return@forEachIndexed
+                    }
                     week.addView(column,row(context,palette,day.label.substringBefore(' '),day.label.substringAfter(' '),
                         target=open(context,id,day.date),compact=true))
                     day.courses.take(limit).forEach { course ->
@@ -250,13 +290,14 @@ private object WidgetUpdates {
         }
 
     private data class WidgetPalette(val dark: Boolean,val text: Int,val accent: Int)
-    private fun palette(context: Context,data: AppData?): WidgetPalette {
-        val dark=when(data?.settings?.mode) {
+    private fun palette(context: Context,data: AppData?,theme: WidgetTheme): WidgetPalette {
+        val mode=if(theme==WidgetTheme.APP)data?.settings?.mode else theme.name.lowercase(java.util.Locale.ROOT)
+        val dark=when(mode) {
             "dark" -> true
             "light" -> false
             else -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES
         }
-        val accent=if(Build.VERSION.SDK_INT>=31 && data?.settings?.dynamicColor==true)
+        val accent=if(Build.VERSION.SDK_INT>=31 && theme==WidgetTheme.APP && data?.settings?.dynamicColor==true)
             context.getColor(if(dark)android.R.color.system_accent1_200 else android.R.color.system_accent1_800)
         else if(dark)Color.rgb(145,220,223) else Color.rgb(0,92,99)
         return WidgetPalette(dark,if(dark)Color.rgb(235,247,248) else Color.rgb(20,49,54),accent)
