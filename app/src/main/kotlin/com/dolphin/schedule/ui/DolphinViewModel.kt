@@ -24,6 +24,7 @@ import com.dolphin.schedule.ui.books.BookController
 import com.dolphin.schedule.ui.MainTab
 import com.dolphin.schedule.ui.notifications.NotificationController
 import com.dolphin.schedule.ui.support.SupportController
+import com.dolphin.schedule.ui.timetable.CourseDetailOrigin
 import com.dolphin.schedule.ui.timetable.LayoutController
 import com.dolphin.schedule.ui.timetable.PeriodEditPlan
 import java.io.File
@@ -37,7 +38,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -47,28 +47,35 @@ import org.json.JSONObject
 enum class NativePage(val title: String) {
     MANAGE("课表管理"),IMPORT("导入课表"),FILE_IMPORT("从文件导入"),TERM("学期与节次"),TIMES("上课时间"),BOOKS("教材"),
     HOME("主页显示"),APPEARANCE("外观"),BACKGROUND("背景图片"),SAFE_AREA("屏幕安全区"),NOTIFICATIONS("实时通知"),
-    NAVIGATION("导航与学校"),UPDATES("应用更新"),DATA("数据与备份"),ABOUT("关于")
+    NAVIGATION("导航与学校"),UPDATES("应用更新"),DATA("数据与备份"),CALENDAR("系统日历"),ABOUT("关于")
 }
-data class EditPlan(val original: Course?,val baseline: Schedule,val seed: Course)
+data class EditPlan(val original: Course?,val baseline: Schedule,val seed: Course,val inline: Boolean=false,val layoutFields: Boolean=false)
 class CourseCollision(val course: Course,val collisions: List<Course>): IllegalArgumentException("课程时间冲突")
+internal data class AppNotice(val text: String,val calendarAction: Boolean=false)
+private data class CourseDetailRequest(val id: String, val origin: CourseDetailOrigin? = null)
 
 class DolphinViewModel(application: Application,private val saved: SavedStateHandle): AndroidViewModel(application) {
     val repository=NativeRepository.get(application)
     val state=repository.state
-    private val mutableMessages=MutableSharedFlow<String>(extraBufferCapacity=8)
+    private val mutableMessages=MutableSharedFlow<AppNotice>(extraBufferCapacity=8)
     private val modeUpdates=Channel<String>(Channel.CONFLATED)
-    val messages=mutableMessages.asSharedFlow()
+    internal val messages=mutableMessages.asSharedFlow()
     var selectedDate by mutableStateOf(saved.get<String>("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now());private set
     var tab by mutableStateOf(saved.get<String>("tab")?.let { runCatching { MainTab.valueOf(it) }.getOrNull() } ?: MainTab.LIST);private set
     val pages=mutableStateListOf<NativePage>()
     var periodEdit by mutableStateOf<PeriodEditPlan?>(null)
     fun openPeriod(schedule: Schedule,index: Int) { layout.exit();if(index in schedule.periods.indices)periodEdit=PeriodEditPlan(schedule,index) }
-    var detailId by mutableStateOf<String?>(null)
+    private var detail by mutableStateOf<CourseDetailRequest?>(null)
+    var detailId: String?
+        get() = detail?.id
+        set(id) { detail = id?.let { CourseDetailRequest(it) } }
+    internal val detailOrigin get() = detail?.origin
     var edit by mutableStateOf<EditPlan?>(null);private set
     var collision by mutableStateOf<CourseCollision?>(null)
     var busy by mutableStateOf(false);private set
     var error by mutableStateOf<String?>(null)
     private val academicStore=AcademicDraftStore(application)
+    private val academicUpgrade=application.getSharedPreferences("academic-upgrade",Application.MODE_PRIVATE)
     var academicPending by mutableStateOf(saved.get<String>("academicPending"));private set
     var academicDraft by mutableStateOf<AcademicDraft?>(null);private set
     var academicPreview by mutableStateOf<Schedule?>(null);private set
@@ -101,10 +108,11 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
         notifications.navigate(course)
     }
     fun editBook(data: AppData,course: Course) { detailId=null;books.start(data,course=course,returnToCourse=true) }
-    val files=FileImportController(application,repository,viewModelScope,saved,onSaved={
+    val files=FileImportController(application,repository,viewModelScope,saved,onSaved={ text,changed ->
         pages.clear();savePages();val value=(repository.state.value as RepositoryState.Ready).snapshot.data
         selectDate(firstMonday(value.schedule.term.startDate));select(if(value.settings.timetableMode=="grid")MainTab.GRID else MainTab.LIST)
-    },onLeave={back()},message=::message)
+        mutableMessages.tryEmit(AppNotice(text,calendarAction=changed))
+    },onLeave={back()})
 
     init {
         saved.get<ArrayList<String>>("pages")?.mapNotNull { runCatching { NativePage.valueOf(it) }.getOrNull() }?.let(pages::addAll)
@@ -113,23 +121,26 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
             val draft=obj.getJSONObject("seed");val fields=draft.getJSONArray("courses").getJSONObject(0);val name=fields.getString("name")
             if(name.isBlank())fields.put("name","未命名课程")
             val seed=AppDataCodec.decodeSchedule(draft).courses.single().copy(name=name)
-            edit=EditPlan(baseline.courses.firstOrNull(),baseline,seed)
+            edit=EditPlan(baseline.courses.firstOrNull(),baseline,seed,obj.optBoolean("inline"))
         }.onFailure { error="上次课程草稿无法恢复；已保存的课程保留" } }
+        val restoredAcademicId=saved.get<String>("academicDraft")
         reload()
-        saved.get<String>("academicDraft")?.let { id -> viewModelScope.launch {
+        restoredAcademicId?.let { id -> viewModelScope.launch {
             academicBusy=true
             try {
-                val draft=withContext(Dispatchers.IO) { academicStore.load(id) }
-                val current=state.filterIsInstance<RepositoryState.Ready>().first().snapshot.data
-                val pending=current.pendingAcademic
-                if(pending!=null) {
-                    academicDraft=AcademicDraft(pending.id,pending.baseline,pending.raw,AcademicCodec.decode(pending.raw),pending.confirmedDate)
-                } else {
-                    fun withoutSource(s: Schedule)=s.copy(courses=s.courses.map { it.copy(source="") })
-                    val adjusted=if(withoutSource(draft.baseline)==withoutSource(current.schedule))draft.copy(baseline=current.schedule) else draft
-                    repository.update { if(it.pendingAcademic!=null)it else it.copy(pendingAcademic=PendingAcademicUpdate(adjusted.id,adjusted.raw,adjusted.baseline,java.time.Instant.now().toString(),adjusted.confirmedDate)) }
-                    academicDraft=adjusted
+                val ready=state.first { it !is RepositoryState.Loading } as? RepositoryState.Ready
+                    ?: error("本地数据暂未读取，稍后重新打开应用")
+                val current=ready.snapshot.data
+                val pending=if(current.pendingAcademic==null && !academicUpgrade.getBoolean("pendingMigrated",false)) {
+                    val legacy=withContext(Dispatchers.IO) { academicStore.load(id) }
+                    repository.update { restoreLegacyAcademic(it,legacy) }.data.pendingAcademic
+                } else current.pendingAcademic
+                if(!academicUpgrade.getBoolean("pendingMigrated",false))academicUpgrade.edit().putBoolean("pendingMigrated",true).commit()
+                if(pending?.id!=id) {
+                    saved.remove<String>("academicDraft")
+                    return@launch
                 }
+                academicDraft=withContext(Dispatchers.IO) { AcademicDraft(pending.id,pending.baseline,pending.raw,AcademicCodec.decode(pending.raw),pending.confirmedDate) }
                 academicKeepManual=current.settings.keepManualOnAcademic;rebuildAcademicPreview()
             }
             catch(cancelled: CancellationException) { throw cancelled }
@@ -150,22 +161,23 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     fun reload() { viewModelScope.launch {
         val result=repository.initialize()
         if(!initialized && result is RepositoryState.Ready) { initialized=true;if(saved.get<String>("tab")==null)tab=if(result.snapshot.data.settings.timetableMode=="grid") MainTab.GRID else MainTab.LIST }
-        val marker=getApplication<Application>().getSharedPreferences("academic-upgrade",Application.MODE_PRIVATE)
-        if(result is RepositoryState.Ready && !marker.getBoolean("pendingMigrated",false)) {
+        if(result is RepositoryState.Ready && !academicBusy && !academicUpgrade.getBoolean("pendingMigrated",false)) {
             val migrated=runCatching {
-            if(result.snapshot.data.pendingAcademic==null && saved.get<String>("academicDraft")==null) {
-                val legacy=withContext(Dispatchers.IO) { academicStore.latestLegacyDraft() }
-                if(legacy!=null)repository.update { current ->
-                    fun withoutSource(s: Schedule)=s.copy(courses=s.courses.map { it.copy(source="") })
-                    val base=if(withoutSource(legacy.baseline)==withoutSource(current.schedule))current.schedule else legacy.baseline
-                    if(current.pendingAcademic==null)current.copy(pendingAcademic=PendingAcademicUpdate(legacy.id,legacy.raw,base,java.time.Instant.now().toString(),legacy.confirmedDate)) else current
+                if(result.snapshot.data.pendingAcademic==null) {
+                    val legacy=withContext(Dispatchers.IO) { academicStore.latestLegacyDraft() }
+                    if(legacy!=null)repository.update { restoreLegacyAcademic(it,legacy) }
                 }
-            }
-            true
+                true
             }.getOrElse { if(it is CancellationException)throw it;message("旧识别结果暂未恢复，稍后重新打开应用重试");false }
-            if(migrated)marker.edit().putBoolean("pendingMigrated",true).commit()
+            if(migrated)academicUpgrade.edit().putBoolean("pendingMigrated",true).commit()
         }
     } }
+    private fun restoreLegacyAcademic(current: AppData,legacy: AcademicDraft): AppData {
+        if(current.pendingAcademic!=null)return current
+        fun withoutSource(schedule: Schedule)=schedule.copy(courses=schedule.courses.map { it.copy(source="") })
+        val baseline=if(withoutSource(legacy.baseline)==withoutSource(current.schedule))current.schedule else legacy.baseline
+        return current.copy(pendingAcademic=PendingAcademicUpdate(legacy.id,legacy.raw,baseline,java.time.Instant.now().toString(),legacy.confirmedDate))
+    }
     fun selectDate(date: LocalDate) { require(date.year in 1900..9999);if(firstMonday(date.toString())!=firstMonday(selectedDate.toString()))layout.exit();selectedDate=date;saved["date"]=date.toString() }
     fun moveDate(days: Long) { runCatching { selectDate(selectedDate.plusDays(days)) }.onFailure { message("已到可选日期边界") } }
     fun select(tab: MainTab) {
@@ -175,6 +187,12 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
         if(tab==MainTab.LIST || tab==MainTab.GRID)modeUpdates.trySend(tab.name.lowercase(java.util.Locale.ROOT))
     }
     fun open(page: NativePage) { layout.exit();if(pages.lastOrNull()!=page){pages+=page;savePages()} }
+    fun canPreviewPageBack(page: NativePage): Boolean = !busy && !academicBusy && when (page) {
+        NativePage.BACKGROUND -> !background.busy && background.previewBlur == null
+        NativePage.FILE_IMPORT -> !files.dirty
+        NativePage.IMPORT -> academicDraft == null
+        else -> true
+    }
     fun back(): Boolean {
         if(pages.isEmpty())return false
         if(pages.last()==NativePage.BACKGROUND) {
@@ -189,19 +207,34 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     }
     private fun popPage() { pages.removeAt(pages.lastIndex);savePages() }
     private fun savePages() { saved["pages"]=ArrayList(pages.map { it.name }) }
-    fun show(course: Course,date: LocalDate?=null) { layout.exit();date?.let(::selectDate);detailId=course.id }
-    fun startEdit(data: AppData,course: Course?=null,temporary: Boolean=false,start: Int=1,day: LocalDate=selectedDate) {
+    fun show(course: Course,date: LocalDate?=null) = show(course,date,null)
+    internal fun show(course: Course,date: LocalDate?,origin: CourseDetailOrigin?) {
+        layout.exit()
+        date?.let(::selectDate)
+        detail = CourseDetailRequest(course.id, origin)
+    }
+    fun startEdit(data: AppData,course: Course?=null,temporary: Boolean=false,start: Int=1,day: LocalDate=selectedDate,inline: Boolean=false) {
         layout.exit()
         detailId=null
         val week=weekOf(day,data.schedule.term.startDate).coerceIn(1,data.schedule.term.weeks)
         val seed=course ?: Course(name="",day=day.dayOfWeek.value,start=start,end=if(temporary) start else minOf(start+1,data.schedule.periods.size),weeks=if(temporary)listOf(week) else (1..data.schedule.term.weeks).toList(),temporary=temporary,specificDate=if(temporary)day.toString() else null)
         val baseline=data.schedule.copy(courses=course?.let(::listOf) ?: emptyList())
-        edit=EditPlan(course,baseline,seed)
-        saved["edit"]=JSONObject().put("base",AppDataCodec.encodeSchedule(baseline)).put("seed",AppDataCodec.encodeSchedule(baseline.copy(courses=listOf(seed)))).toString()
+        edit=EditPlan(course,baseline,seed,inline)
+        saved["edit"]=JSONObject().put("base",AppDataCodec.encodeSchedule(baseline)).put("seed",AppDataCodec.encodeSchedule(baseline.copy(courses=listOf(seed)))).put("inline",inline).toString()
     }
     fun cancelEdit() { if(!busy){edit=null;collision=null;saved.remove<String>("edit")} }
+    fun editLayoutFields() {
+        val draft=layout.draft ?: return
+        if(busy || layout.busy || layout.dragEdge!=null)return
+        edit=EditPlan(draft.original,draft.baseline,draft.next,inline=true,layoutFields=true)
+    }
     fun saveCourse(course: Course,allowConflict: Boolean=false) {
         val plan=edit ?: return
+        if(plan.layoutFields) {
+            require(layout.updateFields(course)) { "课程草稿已关闭，请重新编辑" }
+            cancelEdit()
+            return
+        }
         change("课程已保存",after={cancelEdit()}) { data ->
             val original=data.schedule.courses.find { it.id==course.id }
             require(original==plan.original && data.schedule.term==plan.baseline.term && data.schedule.periods==plan.baseline.periods) { "课程或作息已变化，请保留草稿并重新核对" }
@@ -292,10 +325,11 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     fun applyAcademicImport() {
         val draft=academicDraft ?: return;val preview=academicPreview ?: return
         if(!academicAcknowledged || academicBusy)return
-        change("课表已导入",expected=draft.baseline,after={
+        change(expected=draft.baseline,after={
             clearAcademicDraft();pages.clear();savePages();selectDate(firstMonday(preview.term.startDate))
             val preferences=(repository.state.value as RepositoryState.Ready).snapshot.data.settings
             select(if(preferences.timetableMode=="grid")MainTab.GRID else MainTab.LIST)
+            mutableMessages.tryEmit(AppNotice("课表已导入",calendarAction=true))
         }) {
             require(it.pendingAcademic?.id==draft.id) { "待确认更新已变化，请重新打开核对" }
             val merged=academicMerge(it.schedule,AcademicImporter.convert(draft.snapshot,it.schedule,draft.confirmedDate),academicKeepManual)
@@ -305,10 +339,21 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     }
     fun requestDiscardAcademic(leave: Boolean=false) { if(!busy && !academicBusy) { leaveAfterDiscard=leave;discardAcademic=true } }
     fun confirmDiscardAcademic() {
-        if(!busy && !academicBusy) {
-            val id=academicDraft?.id
-            clearAcademicDraft();discardAcademic=false;if(leaveAfterDiscard)back()
-            viewModelScope.launch { runCatching { repository.update { if(it.pendingAcademic?.id==id)it.copy(pendingAcademic=null,academicCheck=AcademicCheckState("dismissed",java.time.Instant.now().toString(),"已放弃本次待确认更新")) else it } }.onFailure { error="待确认记录未能移除，请重试；课表保留" } }
+        val id=academicDraft?.id ?: return
+        if(busy || academicBusy)return
+        val leave=leaveAfterDiscard
+        academicBusy=true
+        viewModelScope.launch {
+            try {
+                repository.update {
+                    if(it.pendingAcademic?.id==id)it.copy(pendingAcademic=null,academicCheck=AcademicCheckState("dismissed",java.time.Instant.now().toString(),"已放弃本次待确认更新"))
+                    else it
+                }
+                clearAcademicDraft()
+                if(leave && pages.lastOrNull()==NativePage.IMPORT)popPage()
+            } catch(cancelled: CancellationException) { throw cancelled }
+            catch(failure: Exception) { error="待确认记录未能移除，请重试；课表保留" }
+            finally { discardAcademic=false;academicBusy=false }
         }
     }
     fun openAcademicUpdate() {
@@ -360,5 +405,5 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
             finally { busy=false }
         }
     }
-    fun message(text: String) { mutableMessages.tryEmit(text) }
+    fun message(text: String) { mutableMessages.tryEmit(AppNotice(text)) }
 }

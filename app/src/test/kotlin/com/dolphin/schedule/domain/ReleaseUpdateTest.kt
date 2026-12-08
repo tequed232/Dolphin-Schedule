@@ -36,6 +36,16 @@ class ReleaseUpdateTest {
             assertThrows(IllegalArgumentException::class.java) { parseOfficialRelease(raw().put("html_url",page).toString()) }
         }
     }
+    @Test fun downloadPathMustMatchTheDeclaredApkName() {
+        for(name in listOf("app-debug.apk","source.zip")) {
+            val url="$RELEASES_URL/download/v1.6.0/$name"
+            val value=parseOfficialRelease(raw(assets=listOf("app.apk" to url)).toString())
+            assertEquals(value.pageUrl,value.downloadUrl)
+        }
+        val url="$RELEASES_URL/download/v1.6.0/Dolphin%20Schedule.apk"
+        val value=parseOfficialRelease(raw(assets=listOf("Dolphin Schedule.apk" to url)).toString())
+        assertEquals(url,value.assetUrl)
+    }
     @Test fun foreignOrMismatchedAssetsCannotBecomeDownloadTargetsAndNotesAreBounded() {
         val candidates=listOf("https://example.test/app.apk","$RELEASES_URL/download/v1.5.5/app.apk","$RELEASES_URL/download/v1.6.0/../app.apk","$RELEASES_URL/download/v1.6.0/%2e%2e%2fapp.apk","$RELEASES_URL/download/v1.6.0/app.apk?token=bad","https://user@github.com/tequed232/Dolphin-Schedule/releases/download/v1.6.0/app.apk")
         candidates.forEach { url -> assertNull(url,parseOfficialRelease(raw(assets=listOf("app.apk" to url)).toString()).assetUrl) }

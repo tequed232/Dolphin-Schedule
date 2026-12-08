@@ -33,6 +33,10 @@ object AppDataCodec {
             settings=decodePreferences(value.optJSONObject("settings") ?: JSONObject()),onboarded=value.optBoolean("onboarded",false),
             background=value.optJSONObject("background")?.let { Background(it.getString("url"),it.text("name"),it.getInt("width"),it.getInt("height"),it.optInt("sourceWidth",it.getInt("width")),it.optInt("sourceHeight",it.getInt("height"))) },
             academicImport=history,
+            fileImport=value.optJSONObject("fileImport")?.let {
+                val timestamp=it.getString("importedAt").also(java.time.Instant::parse)
+                FileImportHistory(timestamp,decodeSchedule(it.getJSONObject("before")),it.optBoolean("onlyConfiguration"))
+            },
             pendingAcademic=value.optJSONObject("pendingAcademic")?.let { pending ->
                 val id=pending.getString("id");require(com.dolphin.schedule.academic.AcademicPolicy.requestId(id)) { "待确认更新标识无效" }
                 val raw=pending.getJSONObject("snapshot").toString();val snapshot=AcademicCodec.decode(raw)
@@ -54,6 +58,7 @@ object AppDataCodec {
         }
         value.background?.let { result.put("background",JSONObject().put("url",it.url).put("name",it.name).put("width",it.width).put("height",it.height).put("sourceWidth",it.sourceWidth).put("sourceHeight",it.sourceHeight)) }
         value.academicImport?.let { result.put("academicImport",JSONObject().put("school",it.school).put("term",it.term).put("importedAt",it.importedAt).put("before",encodeSchedule(it.before)).put("after",encodeSchedule(it.after))) }
+        value.fileImport?.let { result.put("fileImport",JSONObject().put("importedAt",it.importedAt).put("before",encodeSchedule(it.before)).put("onlyConfiguration",it.onlyConfiguration)) }
         return result.toString().also { require(it.toByteArray(Charsets.UTF_8).size<=MAX_BYTES) { "本地数据超过 16 MB，请先精简封面图片" } }
     }
     fun decodeSchedule(value: JSONObject): Schedule {

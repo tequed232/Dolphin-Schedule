@@ -33,10 +33,16 @@ fun layoutCandidate(schedule: Schedule,course: Course,date: LocalDate,edge: Layo
 
 /** 保存时重读课程和冲突；只允许改变位置，不覆盖名称、周次、教材或其他窗口的修改。 */
 fun applyLayoutChange(current: Schedule,baseline: Schedule,original: Course,next: Course,approvedConflicts: List<Course>?=null): Schedule {
-    require(current.term==baseline.term && current.periods==baseline.periods && current.courses.find { it.id==original.id }==original) { "课程或作息已变化，请重新长按调整；原数据保留" }
     require(next.copy(day=original.day,start=original.start,end=original.end,specificDate=original.specificDate)==original) { "位置调整不能改写其他课程信息" }
-    require(next.start in 1..current.periods.size && next.end in next.start..current.periods.size)
+    return applyCourseDraft(current,baseline,original,next,approvedConflicts)
+}
+
+fun applyCourseDraft(current: Schedule,baseline: Schedule,original: Course?,next: Course,approvedConflicts: List<Course>?=null): Schedule {
+    require(original==null || original.id==next.id)
+    require(current.term==baseline.term && current.periods==baseline.periods && current.courses.find { it.id==next.id }==original) { "课程或作息已变化，请重新长按调整；原数据保留" }
     val overlaps=current.courses.filter { coursesConflict(next,it,current) }
     if(overlaps.isNotEmpty() && (approvedConflicts==null || overlaps.toSet()!=approvedConflicts.toSet()))throw LayoutConflict(overlaps)
-    return validateSchedule(current.copy(courses=current.courses.map { if(it.id==original.id)next.copy(source="manual") else it }))
+    val saved=next.copy(source="manual")
+    val courses=if(original==null) current.courses+saved else current.courses.map { if(it.id==original.id)saved else it }
+    return validateSchedule(current.copy(courses=courses))
 }

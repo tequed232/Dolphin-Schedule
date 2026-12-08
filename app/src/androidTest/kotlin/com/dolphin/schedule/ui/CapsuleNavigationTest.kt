@@ -33,6 +33,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dolphin.schedule.domain.Preferences
 import com.dolphin.schedule.ui.common.DolphinTheme
 import com.dolphin.schedule.ui.navigation.CapsuleNavigation
+import com.dolphin.schedule.ui.navigation.PageLocation
 import com.dolphin.schedule.ui.MainTab
 import com.dolphin.schedule.ui.navigation.rememberPageMotion
 import java.io.File
@@ -73,7 +74,7 @@ class CapsuleNavigationTest {
             var selected by remember { mutableStateOf(MainTab.LIST) }
             DolphinTheme(Preferences(dynamicColor=false)) {
                 Column {
-                    val motion=rememberPageMotion(selected,null,0,reduced=false)
+                    val motion=rememberPageMotion(PageLocation(selected,null,0),reduced=false)
                     Box(Modifier.then(motion)) { Text("当前页面：${selected.title}") }
                     CapsuleNavigation(selected,{selected=it})
                 }
@@ -98,7 +99,7 @@ class CapsuleNavigationTest {
         compose.setContent {
             DolphinTheme(Preferences(dynamicColor=false)) {
                 Box(Modifier.width(300.dp)) {
-                    Box(Modifier.then(rememberPageMotion(selected.value,null,0,reduced=false))
+                    Box(Modifier.then(rememberPageMotion(PageLocation(selected.value,null,0),reduced=false))
                         .size(48.dp).testTag("moving-page"))
                 }
             }

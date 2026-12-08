@@ -1,6 +1,6 @@
 // 同一份只读提取器由 Android 打包为资源，也由浏览器合成页面测试执行。
 export default async function extractAcademicDocument() {
-  const fail = message => { throw new Error(message); };
+    const fail = message => { throw new Error(message); };
   try {
     if (location.origin !== 'https://jwxt.gdcmxy.edu.cn:1004' || location.hash.split('?')[0] !== '#/jwxt/js/student/personal/studentSchedule') fail('请先登录并进入个人学期课表');
     if (document.readyState !== 'complete' || [...document.querySelectorAll('[aria-busy="true"],.ant-spin-spinning')].some(e => e.getClientRects().length)) fail('页面仍在加载，请稍后再识别');
@@ -13,7 +13,12 @@ export default async function extractAcademicDocument() {
     if (!header || header.cells.length !== 8) fail('未找到完整的星期表头，请切换到个人学期课表');
     const days = [...header.cells].slice(1).map(c => '一二三四五六日'.indexOf(text(c).slice(-1)) + 1);
     if (days.some((day, i) => day !== i + 1)) fail('星期列顺序发生变化，暂时无法识别');
-    if (document.querySelector('#oddOrDouble')?.checked) fail('请取消勾选“大节次”，点击查询后再识别，以读取每节准确时间');
+    const periodMode = document.querySelector('#oddOrDouble');
+    if (typeof periodMode?.checked !== 'boolean') fail('无法确认「大节次」状态，请核对查询设置后重试。');
+    if (periodMode.checked) return {
+      error: '请取消勾选“大节次”，点击查询后再识别，以读取每节准确时间',
+      reason: 'largePeriods'
+    };
     // 选中主体后校验它的每一行，不能只提取有合法时间的行，静默漏掉异常节次。
     const bodies = tables.map(t => [...t.rows]).filter(rows => rows.some(r => /^第.+节/.test(text(r.cells[0]))));
     if (bodies.length !== 1) fail('课表结构发生变化，请使用文件导入');

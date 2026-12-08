@@ -3,6 +3,8 @@ package com.dolphin.schedule.ui
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Base64
+import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
@@ -56,7 +58,14 @@ class NativeHomeStyleTest {
         compose.onNodeWithTag("home-next-course").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { compose.onNodeWithText("编辑课程").isDisplayed() }
         compose.onNodeWithText("编辑课程").assertIsDisplayed()
-        compose.activityRule.scenario.onActivity { model.detailId=null }
+        compose.runOnIdle {
+            val origin = checkNotNull(model.detailOrigin)
+            assertTrue(origin.bounds.width > 0f && origin.bounds.height > 0f)
+        }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5_000) { model.detailId == null }
+        compose.onNodeWithTag("home-next-course").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(date, model.selectedDate) }
         val heading=compose.onNodeWithText("日课表").captureToImage().toPixelMap()
         assertTrue("深色界面标题应使用浅色文字",(0 until heading.width).any { x -> (0 until heading.height).any { y -> heading[x,y].let { it.red>.8f && it.green>.8f && it.blue>.8f } } })
         saveScreen("native-preserved-home-dark.png")
@@ -90,12 +99,61 @@ class NativeHomeStyleTest {
         compose.onNodeWithText("取消").performClick()
         compose.onNodeWithText("课表管理").performClick()
         compose.runOnIdle { assertEquals(NativePage.MANAGE,model.pages.last()) }
-        compose.activityRule.scenario.onActivity { model.back();model.selectDate(date) }
+        compose.onNodeWithText("返回",useUnmergedTree=false).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(model.pages.isEmpty());model.selectDate(date) }
         saveScreen("native-preserved-home-light-large.png")
         runBlocking { repository.update { it.copy(settings=it.settings.copy(showWeekend=true)) } }
         compose.onNodeWithContentDescription("平铺").performClick()
         compose.onNodeWithText("合成教师").assertIsDisplayed()
         saveScreen("native-preserved-grid-light-large.png")
+    }
+
+    @Test fun longPressOpensLocalEditorAndDiscardKeepsDateAndOriginalCourse() {
+        val course=compose.onNode(hasText("大学英语（一）") and hasAnyAncestor(hasTestTag("timetable-board")))
+        course.performScrollTo()
+        compose.onNodeWithTag("inline-course-editor").assertDoesNotExist()
+        course.performTouchInput { longClick() }
+        compose.onNodeWithTag("inline-course-editor").assertIsDisplayed()
+        compose.onNodeWithText("课程名称").performTextReplacement("编辑未保存")
+        compose.onNode(hasText("编辑课程") and hasAnyAncestor(hasTestTag("inline-course-editor"))).assertIsDisplayed()
+        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithText("放弃这次修改？").assertIsDisplayed()
+        compose.onNodeWithText("放弃修改").performClick()
+        compose.onNodeWithTag("inline-course-editor").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(date,model.selectedDate)
+            val data=(repository.state.value as RepositoryState.Ready).snapshot.data
+            assertEquals("大学英语（一）",data.schedule.courses.first { it.id=="style-english" }.name)
+        }
+    }
+
+    @Test fun emptyPeriodLongPressSavesTemporaryCourseForTheSelectedDate() {
+        val emptyDate=date.plusDays(1)
+        compose.runOnUiThread { model.selectDate(emptyDate) }
+        val period=compose.onNodeWithTag("period-0").performScrollTo().fetchSemanticsNode().boundsInRoot
+        val board=compose.onNodeWithTag("timetable-board").fetchSemanticsNode().boundsInRoot
+        val root=compose.onRoot()
+        val origin=root.fetchSemanticsNode().boundsInRoot.topLeft
+        val emptySlot=Offset(board.center.x,period.center.y)-origin
+
+        root.performTouchInput { click(emptySlot) }
+        compose.onNodeWithTag("inline-course-editor").assertDoesNotExist()
+        root.performTouchInput { longClick(emptySlot) }
+        compose.onNodeWithTag("inline-course-editor").assertIsDisplayed()
+        val name="合成临时课程"
+        compose.onNodeWithText("课程名称").performTextInput(name)
+        compose.onNodeWithText("保存").performClick()
+        compose.waitUntil(5_000) { model.edit==null }
+        compose.runOnIdle {
+            val schedule=(repository.state.value as RepositoryState.Ready).snapshot.data.schedule
+            val course=schedule.courses.single { it.name==name }
+            assertTrue(course.temporary)
+            assertEquals(emptyDate.toString(),course.specificDate)
+            assertEquals(1,course.start)
+            assertEquals(1,course.end)
+            assertEquals(emptyDate,model.selectedDate)
+            assertTrue(course in coursesOn(schedule,emptyDate))
+        }
     }
 
     @Test fun savedBackgroundIsLocalBoundedAndNeverBundled() {

@@ -14,13 +14,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-private data class PageLocation(val tab: MainTab,val page: NativePage?,val depth: Int)
+internal data class PageLocation(val tab: MainTab,val page: NativePage?,val depth: Int)
 private class PageMotionHistory(var location: PageLocation)
 
 /** 只变换当前页面的图层，不保留另一份大课表，也不逐帧重排课程。 */
 @Composable
-internal fun rememberPageMotion(tab: MainTab,page: NativePage?,depth: Int,reduced: Boolean): Modifier {
-    val current=PageLocation(tab,page,depth)
+internal fun rememberPageMotion(current: PageLocation,reduced: Boolean,previewCompleted: Boolean=false): Modifier {
     val history=remember { PageMotionHistory(current) }
     val translation=remember { Animatable(0f) }
     val opacity=remember { Animatable(1f) }
@@ -28,11 +27,11 @@ internal fun rememberPageMotion(tab: MainTab,page: NativePage?,depth: Int,reduce
     LaunchedEffect(current,reduced) {
         val previous=history.location
         history.location=current
-        if(reduced) { translation.snapTo(0f);opacity.snapTo(1f);return@LaunchedEffect }
+        if(reduced || previewCompleted) { translation.snapTo(0f);opacity.snapTo(1f);return@LaunchedEffect }
         if(current==previous)return@LaunchedEffect
         val direction=when {
-            depth!=previous.depth->if(depth>previous.depth)1f else -1f
-            tab!=previous.tab->if(tab.ordinal>previous.tab.ordinal)1f else -1f
+            current.depth!=previous.depth->if(current.depth>previous.depth)1f else -1f
+            current.tab!=previous.tab->if(current.tab.ordinal>previous.tab.ordinal)1f else -1f
             else->1f
         }
         // 快速反向切换从当前绘制位置继续，取消上一段动画时不重置到起点。

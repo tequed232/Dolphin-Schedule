@@ -1,8 +1,11 @@
 package com.dolphin.schedule.ui.timetable
 
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,19 +18,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dolphin.schedule.R
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.DolphinViewModel
 import com.dolphin.schedule.ui.NativePage
+import com.dolphin.schedule.ui.common.DolphinMotion
+import com.dolphin.schedule.ui.common.DolphinSymbol
 import java.time.*
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -38,6 +51,15 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
     var drag by remember { mutableFloatStateOf(0f) }
     val threshold=with(LocalDensity.current) { 72.dp.toPx() }
     val courses=remember(data.schedule,date) { coursesOn(data.schedule,date) }
+    var previousDate by remember { mutableStateOf(date) }
+    val dayOffset=remember { Animatable(0f) }
+    LaunchedEffect(date) {
+        if(date==previousDate)return@LaunchedEffect
+        val direction=if(date>previousDate)1f else -1f
+        previousDate=date
+        if(dayOffset.value==0f)dayOffset.snapTo(direction)
+        dayOffset.animateTo(0f,tween(DolphinMotion.PAGE,easing=DolphinMotion.enter))
+    }
     val now by produceState(LocalDateTime.now()) { while(true) { kotlinx.coroutines.delay(30_000);value=LocalDateTime.now() } }
     val next=homeCourse(data.schedule,date,now)
     Column {
@@ -54,10 +76,20 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             if(next!=null)item { NextCourseCard(next,data,model) }
             else if(courses.isNotEmpty())item { Text(if(date==now.toLocalDate())"今天的课程已结束，辛苦啦。" else "点选课程，查看教材、教室与上课周次。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
             item { Column(Modifier.padding(top=8.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text("日课表",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Surface(shape=RoundedCornerShape(9.dp),color=MaterialTheme.colorScheme.primaryContainer) {
+                        Box(Modifier.size(30.dp),contentAlignment=Alignment.Center) {
+                            DolphinSymbol(R.drawable.ms_event_note,Modifier.size(18.dp),MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                    Text("日课表",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                }
                 Text("点选课程查看详情",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             } }
-            item { Column(Modifier.pointerInput(date) {
+            item { Column(Modifier.graphicsLayer {
+                translationX=18.dp.toPx()*dayOffset.value
+                alpha=1f-.1f*abs(dayOffset.value)
+            }.pointerInput(date) {
             detectHorizontalDragGestures(onDragStart={drag=0f},onDragCancel={drag=0f},onDragEnd={if(kotlin.math.abs(drag)>=threshold)model.moveDate(if(drag<0)1 else -1);drag=0f}) { change,amount -> change.consume();drag+=amount }
             },verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(courses.isEmpty())Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
@@ -75,14 +107,14 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             if(other.isNotEmpty())item {
                 var expanded by rememberSaveable(date.toString()) { mutableStateOf(false) }
                 TextButton(onClick={expanded=!expanded}) { Text(if(expanded) "收起其他周课程" else "查看其他周课程 · ${other.size}") }
-                if(expanded)Column(verticalArrangement=Arrangement.spacedBy(8.dp)) { other.forEach { c -> CourseCard(c,data.schedule,{model.show(c)},Modifier.fillMaxWidth()) } }
+                if(expanded)Column(verticalArrangement=Arrangement.spacedBy(8.dp)) { other.forEach { c -> CourseCard(c,data.schedule,{origin -> model.show(c,null,origin)},Modifier.fillMaxWidth()) } }
             }
         }
     }
 }
 
 @Composable
-fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: androidx.compose.ui.unit.Dp=0.dp) {
+fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: androidx.compose.ui.unit.Dp=0.dp,reducedMotion: Boolean=false) {
     val first=remember { LocalDate.of(1900,1,1) }
     val count=remember { (ChronoUnit.DAYS.between(first,LocalDate.of(9999,12,31))/7+1).toInt() }
     fun pageOf(date: LocalDate)=(ChronoUnit.DAYS.between(first,date)/7).toInt().coerceIn(0,count-1)
@@ -117,7 +149,8 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
         val active=gesture.active ?: run {
             val horizontal=scrolls[pager.currentPage]
             val interior=horizontal!=null && (if(delta<0f)horizontal.canScrollForward else horizontal.canScrollBackward)
-            WeekBrowseGesture.Active(pager.currentPage,horizontal,!interior || abs(pager.currentPageOffsetFraction)>.001f).also { gesture.active=it }
+            val canChangeWeek=currentModel.layout.selectedId==null
+            WeekBrowseGesture.Active(pager.currentPage,horizontal,canChangeWeek && (!interior || abs(pager.currentPageOffsetFraction)>.001f)).also { gesture.active=it }
         }
         if(active.pages) {
             val size=pager.layoutInfo.pageSize.toFloat()
@@ -156,16 +189,17 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
                 Row(Modifier.fillMaxWidth()) {
                     Surface(Modifier.width(52.dp).height(56.dp).padding(2.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) { Box(contentAlignment=Alignment.Center) { Text("${monday.monthValue}月",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) } }
                     Row(Modifier.horizontalScroll(horizontal,enabled=false).testTag("week-days-$monday")) { days.forEach { date ->
-                        Column(Modifier.width(columnWidth).height(56.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                        val selectedDate=date==model.selectedDate
+                        Column(Modifier.width(columnWidth).heightIn(min=48.dp).clickable(enabled=model.layout.selectedId==null) { model.selectDate(date) }.semantics { selected=selectedDate },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)) {
                             Text(WeekNames[date.dayOfWeek.value-1],style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                            Surface(onClick={model.selectDate(date)},modifier=Modifier.size(32.dp),color=if(date==model.selectedDate)MaterialTheme.colorScheme.primary else Color.Transparent,contentColor=if(date==model.selectedDate)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,shape=RoundedCornerShape(11.dp)) {
+                            Surface(modifier=Modifier.heightIn(min=28.dp).widthIn(min=32.dp),color=if(selectedDate)MaterialTheme.colorScheme.primary else Color.Transparent,contentColor=if(selectedDate)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,shape=RoundedCornerShape(11.dp)) {
                                 Box(contentAlignment=Alignment.Center) { Text(date.dayOfMonth.toString(),fontWeight=FontWeight.Bold,fontSize=20.sp) }
                             }
                         }
                     } }
                 }
                 Column(Modifier.fillMaxWidth().verticalScroll(vertical)) {
-                    TimetableBoard(data,model,days,columnWidth,horizontal,vertical,horizontalGesturesEnabled=false)
+                    TimetableBoard(data,model,days,columnWidth,horizontal,vertical,horizontalGesturesEnabled=false,reducedMotion=reducedMotion)
                     Spacer(Modifier.height(20.dp+bottomClearance))
                 }
             }
@@ -180,9 +214,28 @@ private class WeekBrowseGesture {
 }
 
 @Composable
-fun CourseCard(course: Course,schedule: Schedule,onClick: ()->Unit,modifier: Modifier=Modifier,compact: Boolean=false,onLongClick: (() -> Unit)?=null,interactive: Boolean=true,contentPadding: PaddingValues=PaddingValues(horizontal=if(compact)6.dp else 16.dp,vertical=if(compact)8.dp else 16.dp)) {
+internal fun CourseCard(course: Course,schedule: Schedule,onClick: (CourseDetailOrigin?)->Unit,modifier: Modifier=Modifier,compact: Boolean=false,onLongClick: (() -> Unit)?=null,interactive: Boolean=true,contentPadding: PaddingValues=PaddingValues(horizontal=if(compact)6.dp else 16.dp,vertical=if(compact)8.dp else 16.dp),shape: Shape=RoundedCornerShape(if(compact)16.dp else 20.dp)) {
     val colors=coursePalette(course.color)
-    Surface(if(interactive)modifier.combinedClickable(onClick=onClick,onLongClick=onLongClick) else modifier,shape=RoundedCornerShape(if(compact)16.dp else 20.dp),color=colors.first,contentColor=colors.second) {
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val tracked = if (interactive) modifier.onGloballyPositioned { coordinates=it } else modifier
+    val select = { onClick(coordinates.courseDetailOrigin(colors.first,if(compact)16.dp else 20.dp)) }
+    val cardModifier=when {
+        !interactive -> modifier
+        onLongClick==null -> tracked.combinedClickable(onClick=select)
+        else -> {
+            val interaction=remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val progress=rememberHoldProgress(pressed)
+            tracked.combinedClickable(
+                interactionSource=interaction,indication=LocalIndication.current,
+                onClick=select,onLongClick=onLongClick,
+            ).coursePressScale(pressed).drawWithContent {
+                drawContent()
+                if(pressed)drawHoldProgress(progress.value,colors.second)
+            }
+        }
+    }
+    Surface(cardModifier,shape=shape,color=colors.first,contentColor=colors.second) {
         Column(Modifier.padding(contentPadding),verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 6.dp)) {
             Text(course.name,fontWeight=FontWeight.SemiBold,style=if(compact)MaterialTheme.typography.labelLarge.copy(fontSize=12.sp,lineHeight=17.sp) else MaterialTheme.typography.titleMedium,maxLines=if(compact)3 else 2,overflow=TextOverflow.Ellipsis)
             if(course.room.isNotBlank())Text(course.room,style=if(compact)MaterialTheme.typography.bodySmall.copy(fontSize=10.sp,lineHeight=14.sp) else MaterialTheme.typography.bodySmall,maxLines=if(compact)3 else 1,overflow=TextOverflow.Ellipsis)
@@ -213,7 +266,7 @@ fun NativeSearchScreen(data: AppData,model: DolphinViewModel,bottomClearance: an
         Text("${results.size} 门课程",Modifier.padding(vertical=16.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp+bottomClearance)) {
             items(results,key={it.id}) { c ->
-                Column { CourseCard(c,data.schedule,{model.show(c)},Modifier.fillMaxWidth());Text("${WeekNames[c.day-1]} · ${if(c.specificDate!=null)c.specificDate else "第 ${compactWeeks(c.weeks).ifBlank { "无" }} 周"}",Modifier.padding(start=16.dp,top=5.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                Column { CourseCard(c,data.schedule,{origin -> model.show(c,null,origin)},Modifier.fillMaxWidth());Text("${WeekNames[c.day-1]} · ${if(c.specificDate!=null)c.specificDate else "第 ${compactWeeks(c.weeks).ifBlank { "无" }} 周"}",Modifier.padding(start=16.dp,top=5.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if(results.isEmpty())item { Text(if(query.isBlank())"还没有课程，添加后即可在这里查找。" else "没有找到相关课程",Modifier.padding(vertical=30.dp),color=MaterialTheme.colorScheme.onSurfaceVariant) }
         }

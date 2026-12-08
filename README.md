@@ -1,141 +1,98 @@
-<p align="center"><img src="app/src/main/res/drawable-nodpi/app_icon.webp" width="76" height="76" alt="Dolphin Schedule 图标" /></p>
+<p align="center">
+  <img src="app/src/main/res/drawable-nodpi/app_icon.webp" width="88" height="88" alt="Dolphin Schedule 图标" />
+</p>
+<h1 align="center">Dolphin Schedule</h1>
+<p align="center"><strong>🐬 从容安排每一天。</strong></p>
+<p align="center">一款用 Kotlin 和 Jetpack Compose 编写的 Android 本地课表。<br />查下一节课、临时调个时间，或者把整周课表放上桌面。</p>
+<p align="center">
+  <a href="https://github.com/tequed232/Dolphin-Schedule/releases">⬇️ 下载 APK</a> ·
+  <a href="#-主要功能">✨ 主要功能</a> ·
+  <a href="#-项目结构">🧩 项目结构</a> ·
+  <a href="#-本地构建">🛠️ 本地构建</a>
+</p>
 
-# Dolphin Schedule
+---
 
-Dolphin Schedule 是一款 **Android 本地课表应用**，使用 **Kotlin＋Jetpack Compose** 编写。支持教务与文件导入、课程编辑、教材管理、地图导航和个性化外观，课表与图片保存在设备上，无需注册 Dolphin 账号。
+## ✨ 主要功能
 
-[下载 Android 安装包](https://github.com/tequed232/Dolphin-Schedule/releases) · [导入与数据迁移](docs/data-and-migration.md) · [反馈问题](https://github.com/tequed232/Dolphin-Schedule/issues)
+- **📅 课表随手看**　列表、平铺、月历、日期条和课程搜索。打开首页就能看到下一节课，空闲午休时段自动收起。
+- **✍️ 课程原地改**　长按课程移动位置，拖动上下把手调整节次。长按空白节次可创建指定日期的临时课，点「完成」保存。
+- **🎞️ 交互更顺手**　点开课程卡片展开详情，关闭时收回原位。边缘返回能预览上一页，滑回可取消，未保存的草稿会提示确认。
+- **🎓 教务与文件导入**　支持广东财贸职业学院教务，以及 JSON、CSV、XLS、XLSX。核对开学日期、课程和逐节作息后保存，也可开启教务周期检查，从待确认结果继续核对。
+- **🔍 更新前先看看**　按新增、修改、移除、学期和作息查看变更，也能按日或按周对照。导错了，可以撤销上次导入。
+- **📌 课表放上桌面**　提供下一节课、日课表和周课表三种小组件。每个实例可独立选主题，按组件隐藏教室或周末，点课程即可打开详情。
+- **🗓️ 同步到系统日历**　在设置里选择目标日历，按单门、本周或整学期预览并写入。已导入的事件可以更新或删除。
+- **📚 教材与路线**　记下教材信息，拍摄或选取封面。按学校和楼栋打开地图，出发后可从行程卡片继续导航。
+- **🎨 外观、备份与更新**　深浅色、动态取色、字号、自选背景和安全区都能调。课表、教材、背景和偏好保存在设备上，可一起导出备份。应用内可查看正式版本与更新说明。
 
-Android APP 最低支持 **Android 8.0（API 26）**。已发布版本和安装附件以 Releases 为准。
+## 🚀 开始使用
 
-未发布源码已增加导入变更明细、持久待确认结果、可选保留手动课程与周期教务检查。它们尚不包含在已发布的 v1.6.1 附件中；实现和验收范围见 [功能清单](docs/native-rebuild.md#分阶段补齐)，具体变化见 [版本记录](RELEASE_NOTES.md)。
+1. 从 [GitHub Releases](https://github.com/tequed232/Dolphin-Schedule/releases) 安装 APK，支持 **Android 8.0（API 26）及以上**。上面的功能按当前源码整理，各安装包的功能见对应发布说明。
+2. 打开 App，选择导入课表或手动添加课程。使用学校教务时，进入个人学期课表，取消勾选「大节次」并重新查询，再点击「识别课表」。
+3. 想在桌面查看课表，长按桌面打开小组件列表。想在日历里查看课程，进入「设置 → 系统日历」。
 
-## 作者：
+教务入口支持 `jwxt.gdcmxy.edu.cn:1004`。Android 9 及以上提供旧 WebView 的独立登录路径。Android 8.x 遇到 WebView 更新提示时，可更新系统 WebView 或改用文件导入。[教务兼容记录](docs/decisions-academic-import.md) · [导入格式与备份](docs/data-and-migration.md)
 
-- 反馈问题时，请附版本、Android 版本、重现步骤与实际结果；涉及教务或 Excel 时补充系统 WebView 版本。截图和日志请移除个人信息。
-
-## 主要功能
-
-- **列表与平铺课表**：日期条、月历、下一节课、课程搜索、跨节课程块、横向浏览与边缘翻周，保留青色强调色和圆角卡片。
-- **课程与作息编辑**：课程增删改、复杂周次、指定日期临时课程、长按移动、上下把手调整节次；点击左侧时间编辑或删除空闲节次。自动收起未占用的午休时段，显示当前时间线。
-- **教务导入**：首版适配 `jwxt.gdcmxy.edu.cn:1004`。在 App 内自行登录，进入个人学期课表后识别，核对开学日期、逐节作息和课程，确认后替换；支持撤销上次导入及选择是否记住登录。
-- **教材管理**：记录书名、出版社、版次和备注，从相册选封面或调用系统相机拍摄；同名课程共用教材。
-- **课程导航**：设置学校与地图后，课程入口和行程卡片优先打开本地高德，按“学校＋楼栋”搜索；客户端未安装或系统拒绝调起时回退网页，百度保持网页入口。打开地图后可显示行程通知，并请求系统实时活动/灵动岛展示；点“我到了”结束行程。
-- **外观与备份**：浅色、深色、跟随系统、动态取色、文字大小、自选背景、模糊和安全区；完整备份可转移课表、教材、背景和偏好。
-- **图标与动效**：本地 Material Symbols Rounded 图标、配套 MD3 强调色与文字色，保留 Dolphin 的中性卡片；胶囊按压和选中反馈、可中断的页面过渡，以及支持取消复原和草稿保护的预测式返回。
-- **关于**：App 内可离线查看 MIT、第三方说明和 Apache 2.0 许可全文。
-
-App 默认显示主题底色，不内置背景图片。通知仅用于用户主动导航后的行程，不提供课前提醒、桌宠或台词功能。系统是否显示灵动岛/实时活动，取决于 Android 版本、通知权限和厂商实现，详见 [通知说明](docs/notifications.md)。
-
-## 开始使用
-
-1. 从 [Releases](https://github.com/tequed232/Dolphin-Schedule/releases) 下载并安装 APK。
-2. 在首次引导中选择“导入课表”或“手动添加课程”，也可以先进入空课表。
-3. 导入时先核对开学日期、学期周数、节次时间和课程，再确认保存；教务未提供日期时先手动设置。
-4. 按需填写教材、学校和外观。在“设置 → 数据与备份”定期导出完整备份。
-
-## 内置教务导入的 WebView 兼容性
-
-**目前已在 RMX6688 真机确认 `154.0.8037.57` 的手动识别，以及 `156.0.8078.47` 的后台只读检查。** 以下记录区分实际使用结果与尚待验证的兼容代码，不能仅凭版本号承诺所有设备可用：
-
-| 系统 WebView 版本 / 环境 | 内置教务导入状态 | 说明 |
-|---|---|---|
-| `154.0.8037.57` | 已确认可用 | RMX6688 真机复验通过网页加载、登录保留和课表识别预览；此前用户也确认导入正常。不代表所有厂商的同版本设备均已测试 |
-| `156.0.8078.47` / Android System WebView | 后台只读检查已通过 | 2026-10-30 同一真机保留数据升级；找回原有候选，用户确认导入 24 门课程后，“立即检查”复用登录并返回无变化；未自动确认导入 |
-| `66.0.3359.158` / AOSP Android 9 模拟器 | 仅底层隔离路径通过，不列为可导入版本 | 实际缺少多 Profile；专用进程、独立目录及未记住登录时的后台保护通过。未完成学校登录、页面和课表提取验收，不能据此认为学校页面支持该旧内核 |
-| `114.0.5.302` / 用户提及华为 WebView、Android System WebView | 已有不可用反馈，确切环境待验证 | v1.6.1 新增旧内核隔离路径；尚无该确切组件的登录和导入验收，不将其他 Chromium 版本当作华为验证 |
-| 其他版本 | 按运行时能力判断，未逐个版本验证 | 版本号本身不能保证学校页面和登录流程可用 |
-
-v1.6.1 优先使用 WebView 的 `MULTI_PROFILE` 能力隔离教务登录；不支持该能力时，在 **Android 9.0（API 28）及以上**使用专用进程和独立 WebView 数据目录。Android 8.x 上若缺少多 Profile 能力，则需要更新系统 WebView，或改用文件导入。这里的 Android 9.0 是兼容路径的系统要求，**不是 WebView 最低版本号**。旧内核兼容路径从 v1.6.1 加入，v1.6.0 安装包不包含这项修复；`114.0.5.302` 的真实登录与导入仍待该环境验证。
-
-暂时不承诺“WebView 某一版本以上全部可用”：不同厂商提供的能力和学校页面兼容性可能不同。实现依据见 Android 官方的 [WebView 独立数据目录](https://developer.android.com/reference/android/webkit/WebView#setDataDirectorySuffix(java.lang.String)) 和 [WebKit Profile](https://developer.android.com/reference/androidx/webkit/Profile) 说明。
-
-遇到问题时，请在系统应用信息中查看 **Android System WebView**，或在开发者选项的“WebView 实现”中确认当前提供组件及版本；Chrome 版本不一定等于 App 实际使用的 WebView 版本。反馈时附上 App、Android 和 WebView 版本，以及停在登录、加载还是识别阶段。加载或识别失败不会替换已有课表，仍可使用文件导入。
-
-## 技术栈
-
-| 层级 | 技术与职责 |
-|---|---|
-| 界面 | Jetpack Compose、Material 3，原生页面与悬浮胶囊导航 |
-| 业务与状态 | Kotlin 2.0.21、ViewModel、协程与 Flow，处理日期、周次、布局、导入及保存冲突 |
-| 本地存储 | SQLite 事务快照；应用私有文件保存导入/编辑草稿和迁移备份 |
-| 教务网页 | Android WebView 与 AndroidX WebKit，隔离登录环境、读取允许学校的课表 |
-| Excel | 锁定的 SheetJS CE `@e965/xlsx 0.20.3` 在本地无界面 WebView 解码单元格，课程规则由 Kotlin 处理 |
-| 构建 | Gradle 8.13、AGP 8.13.0、JDK 17、Android SDK 36 |
-| 验证 | JUnit、Compose 设备测试、Android lint、Node 源码与工程约束检查 |
-
-应用界面不依赖 React、Vite 或浏览器网页。保留的 WebView 分别用于学校登录、本地 Excel 解码和一次性旧数据迁移，边界见 [架构说明](docs/architecture.md)。不提供独立网页版、Pages/PWA 发布或第三方插件系统。
-
-## 仓库目录
+## 🧩 项目结构
 
 ```text
 app/
-  src/main/
-    kotlin/com/dolphin/schedule/
-      ui/                    Compose 页面框架与共享状态
-        timetable/           课表、课程详情、作息与拖动
-        settings/            设置入口与图标
-        appearance/          背景与外观页面
-        books/               教材页面和编辑状态
-        importing/           导入界面
-        notifications/       行程设置与权限交接
-        support/             引导、更新与关于
-        navigation/          胶囊与页面过渡
-        common/              主题、安全区与系统栏
-      notifications/         系统行程卡片、令牌与接收器
-      maps/                  地图客户端调起、网页回退与通知目标校验入口
-      domain/                课程、日期、布局和业务校验
-      data/                  SQLite、备份编解码与旧数据迁移
-      importing/             文件解析、映射和导入草稿
-      academic/              教务浏览、只读检查与系统周期任务
-      media/                 本地图片处理
-    assets/academic/         学校课表提取与只读查询脚本
-    res/                     品牌图、主题、图标和系统配置
-  src/test/                  Kotlin 单元测试
-  src/androidTest/           模拟器与设备界面测试
-docs/                        使用、架构、目录、开发和发布说明
-scripts/                     构建、源码准入和交付工具
-tests/integrity/              原生架构与资源不变量检查
-legal/                       第三方许可证正文
-gradle/wrapper/              固定 Gradle 版本的启动配置
-.github/workflows/           构建验证与源码准入
-.githooks/                   显式安装的提交/推送检查
+├─ src/main/
+│  ├─ AndroidManifest.xml           应用入口、权限、日历与小组件注册
+│  ├─ kotlin/com/dolphin/schedule/
+│  │  ├─ NativeActivity.kt         Android 入口与深链交接
+│  │  ├─ ui/
+│  │  │  ├─ timetable/            日周课表、课程编辑与详情动效
+│  │  │  ├─ navigation/           胶囊导航、页面动效与预测式返回
+│  │  │  ├─ importing/            教务与文件导入、课表对照
+│  │  │  ├─ settings/             设置与系统日历页面
+│  │  │  ├─ appearance/           主题、背景与安全区
+│  │  │  ├─ books/                教材与封面编辑
+│  │  │  ├─ notifications/        行程设置与权限
+│  │  │  ├─ support/              首次引导、关于与应用更新
+│  │  │  └─ common/               主题、图标与通用动效
+│  │  ├─ domain/                  课程、学期、周次、布局和变更规则
+│  │  ├─ data/                    SQLite、备份、草稿与迁移
+│  │  ├─ importing/               文件解析、工作表和字段映射
+│  │  ├─ academic/                教务 WebView、登录隔离与周期检查
+│  │  ├─ widget/                  小组件内容、实例配置与桌面交互
+│  │  ├─ calendar/                系统日历写入、比对与同步记录
+│  │  ├─ maps/                    地图跳转
+│  │  ├─ notifications/           行程通知与系统接收器
+│  │  └─ media/                   图片解码与压缩
+│  ├─ assets/academic/             教务课表提取与查询脚本
+│  └─ res/                         图标、主题、布局与系统配置
+├─ src/test/                       JVM 单元测试
+└─ src/androidTest/                Compose 与系统交互测试
+docs/                             使用、架构、开发与验收记录
+scripts/                          构建、检查、测试夹具与发布工具
+tests/                            工程约束与合成样本
+gradle/wrapper/                   Gradle 启动器与版本配置
+.github/workflows/               GitHub Actions 工作流
+.githooks/                        本地提交与推送检查
+legal/                            第三方许可证正文
 ```
 
-[文件目录与放置规则](docs/directory-structure.md) 进一步解释根文件、各层职责、资源生成和新增文件的位置。`app/build/`、根 `build/`、`node_modules/` 和 `releases/` 为本机输出，不提交到源码仓库。
+界面使用 Jetpack Compose 与 Material 3，业务状态由 Kotlin、ViewModel 和 Flow 管理，数据通过 SQLite 事务保存。WebView 用于学校教务、本地 Excel 解码和旧数据迁移。[架构说明](docs/architecture.md) · [目录指南](docs/directory-structure.md)
 
-## 本地构建
+## 🛠️ 本地构建
 
-准备 Node.js 24、JDK 17、Android SDK Platform 36 和 Build Tools 36.0.0，配置 SDK 路径后，在仓库根目录执行：
+准备 **JDK 17、Node.js 24、Android SDK Platform 36 和 Build Tools 36.0.0**，在仓库根目录运行：
 
 ```sh
 npm ci --ignore-scripts
 npm run check
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --console=plain
 ```
 
-Bash：
+Windows 可用 `gradlew.bat` 运行同一组任务。安装包位于 `app/build/outputs/apk/debug/app-debug.apk`。[开发说明](docs/development.md) · [发布说明](docs/release.md)
 
-```sh
-bash ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --console=plain
-```
+## 📖 文档
 
-debug APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。npm 仅提供仓库检查、Excel 解码依赖和测试工作簿生成，不构建应用界面。设备测试、发行签名与详细环境见 [开发说明](docs/development.md) 和 [发布说明](docs/release.md)。
+- [导航交互](docs/navigation.md) · [主题与外观](docs/appearance.md) · [行程通知](docs/notifications.md) · [系统权限](docs/permissions.md)
+- [版本记录](RELEASE_NOTES.md) · [升级验收](docs/upgrade-acceptance.md) · [源码规则](docs/source-policy.md)
+- [反馈问题](https://github.com/tequed232/Dolphin-Schedule/issues) 时，可以附上 App 和 Android 版本、重现步骤。教务问题也请附系统 WebView 版本。
 
-## 文档
+## 📄 许可
 
-| 内容 | 入口 |
-|---|---|
-| 导入格式、备份和旧版迁移 | [数据与迁移](docs/data-and-migration.md) |
-| 课表手势与返回规则 | [导航交互](docs/navigation.md) |
-| 背景、主题与时间轴 | [外观说明](docs/appearance.md) |
-| 导航行程与灵动岛展示边界 | [通知说明](docs/notifications.md) |
-| 系统权限及触发时机 | [权限说明](docs/permissions.md) |
-| 文件放置与分层设计 | [目录指南](docs/directory-structure.md)、[架构说明](docs/architecture.md) |
-| 构建、测试与发布 | [开发说明](docs/development.md)、[发布说明](docs/release.md) |
-| 源码文件与提交规则 | [源码准入](docs/source-policy.md) |
-| 教务适配和本版功能范围 | [教务导入](docs/decisions-academic-import.md)、[功能清单](docs/native-rebuild.md) |
-| 版本变化 | [版本记录](RELEASE_NOTES.md) |
-
-## 许可
-
-项目业务代码采用 [MIT 许可证](LICENSE)，Copyright (c) 2026 tequed232。第三方组件保留各自的版权声明与许可，见 [第三方说明](THIRD_PARTY_NOTICES.md) 和 [legal/](legal/README.md)。
+由 [tequed232](https://github.com/tequed232) 开发，采用 [MIT 许可证](LICENSE)。第三方组件与许可信息见 [第三方说明](THIRD_PARTY_NOTICES.md) 和 [legal/](legal/README.md)。

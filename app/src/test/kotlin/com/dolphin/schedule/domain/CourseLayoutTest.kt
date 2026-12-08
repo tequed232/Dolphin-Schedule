@@ -48,4 +48,18 @@ class CourseLayoutTest {
         val changed=current.copy(courses=listOf(course,other.copy(room="教室已变更")))
         assertThrows(LayoutConflict::class.java) { applyLayoutChange(changed,schedule,course,next,conflict.overlaps) }
     }
+
+    @Test fun temporaryDraftOnlyAppendsOnceAndPreservesUnrelatedChanges() {
+        val edited=course.copy(room="其他窗口更新")
+        val current=schedule.copy(courses=listOf(edited))
+        val draft=Course(
+            id="temporary-draft",name="临时课程",day=2,start=1,end=2,weeks=listOf(1),
+            temporary=true,specificDate=date.plusDays(1).toString(),
+        )
+
+        val saved=applyCourseDraft(current,schedule,null,draft)
+
+        assertEquals(listOf(edited,draft.copy(source="manual")),saved.courses)
+        assertThrows(IllegalArgumentException::class.java) { applyCourseDraft(saved,schedule,null,draft.copy(name="同标识重复保存")) }
+    }
 }

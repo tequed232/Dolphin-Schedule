@@ -16,9 +16,12 @@ import com.dolphin.schedule.academic.AcademicPolicy
 import com.dolphin.schedule.academic.LegacyAcademicActivity
 import androidx.webkit.WebViewFeature
 import com.dolphin.schedule.data.RepositoryState
+import com.dolphin.schedule.domain.coursesOn
 import com.dolphin.schedule.notifications.Notifications
 import com.dolphin.schedule.ui.DolphinApp
 import com.dolphin.schedule.ui.DolphinViewModel
+import com.dolphin.schedule.ui.MainTab
+import com.dolphin.schedule.widget.WidgetRoutes
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -51,6 +54,22 @@ class NativeActivity: ComponentActivity() {
     override fun onDestroy() { unregisterReceiver(dataChanged);super.onDestroy() }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent);setIntent(intent);handleIntent(intent) }
     private fun handleIntent(source: Intent) {
+        val widget=source.getStringExtra(WidgetRoutes.TOKEN)?.let(WidgetRoutes::consume)
+        source.removeExtra(WidgetRoutes.TOKEN)
+        if(widget!=null) {
+            lifecycleScope.launch {
+                model.repository.refresh()
+                val data=model.state.filterIsInstance<RepositoryState.Ready>().first().snapshot.data
+                model.select(if(widget.action=="week")MainTab.GRID else MainTab.LIST)
+                model.selectDate(widget.date)
+                model.detailId=null
+                val course=widget.courseId?.let { id -> coursesOn(data.schedule,widget.date).firstOrNull { it.id==id } }
+                if(course!=null) {
+                    if(widget.action=="navigate")model.navigate(course) else model.show(course,widget.date)
+                }
+            }
+            return
+        }
         val id=source.getStringExtra("courseId")
         source.removeExtra("courseId")
         if(id.isNullOrBlank())return

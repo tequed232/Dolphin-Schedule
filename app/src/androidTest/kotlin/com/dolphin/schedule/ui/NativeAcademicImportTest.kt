@@ -2,7 +2,9 @@ package com.dolphin.schedule.ui
 
 import android.app.Activity
 import android.app.Application
+import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
 import android.os.Build
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
@@ -12,11 +14,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dolphin.schedule.NativeActivity
+import com.dolphin.schedule.data.AcademicCodec
+import com.dolphin.schedule.data.AcademicDraft
+import com.dolphin.schedule.data.AcademicDraftStore
 import com.dolphin.schedule.data.NativeRepository
 import com.dolphin.schedule.data.RepositoryState
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.MainTab
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -51,7 +57,10 @@ class NativeAcademicImportTest {
         compose.waitUntil(5_000) { !model.busy && !model.academicBusy }
     }
     @After fun restoreEmulator() {
-        if(::model.isInitialized)compose.runOnUiThread { model.confirmDiscardAcademic() }
+        if(::model.isInitialized) {
+            compose.runOnUiThread { model.confirmDiscardAcademic() }
+            compose.waitUntil(5_000) { !model.academicBusy }
+        }
         if(::original.isInitialized)runBlocking { repository.update { original } }
     }
     private fun snapshot(date: Boolean=false): String {
@@ -84,6 +93,7 @@ class NativeAcademicImportTest {
         assertEquals(listOf("中午1","中午2","5"),model.academicPreview!!.periods.subList(4,7).map { it.label })
         assertEquals("2026-09-07",model.academicPreview!!.term.startDate)
 
+        AcademicDraftStore(context).delete(id)
         val fresh=DolphinViewModel(context.applicationContext as Application,SavedStateHandle(mapOf("academicDraft" to id,"pages" to arrayListOf("IMPORT"))))
         val store=ViewModelStore().apply { put("restored",fresh) }
         try { compose.waitUntil(5_000) { !fresh.academicBusy };assertEquals(model.academicDraft,fresh.academicDraft);assertEquals(model.academicPreview,fresh.academicPreview);assertFalse(fresh.academicAcknowledged) } finally { store.clear() }
@@ -129,8 +139,54 @@ class NativeAcademicImportTest {
         assertNotNull(model.academicDraft)
         compose.runOnUiThread { model.back() }
         compose.onNodeWithText("放弃识别").performClick()
+        compose.waitUntil(5_000) { !model.academicBusy && data().pendingAcademic==null }
         assertNull(model.academicDraft);assertEquals(changed.schedule,data().schedule)
-        compose.waitUntil(5_000) { data().pendingAcademic==null }
+    }
+    @Test fun failedDiscardRetainsThePreviewAndStaleSavedStateCannotRestoreADiscardedDraft() {
+        val id=deliver(snapshot(date=true))
+        val draft=requireNotNull(model.academicDraft)
+        val preview=model.academicPreview
+        val pending=data().pendingAcademic
+        SQLiteDatabase.openDatabase(context.getDatabasePath("dolphin-native.db").path,null,SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("CREATE TRIGGER test_deny_discard BEFORE UPDATE ON app_state BEGIN SELECT RAISE(ABORT, 'forced discard failure'); END")
+            try {
+                compose.runOnUiThread { model.requestDiscardAcademic();model.confirmDiscardAcademic() }
+                compose.waitUntil(5_000) { !model.academicBusy }
+                assertEquals(draft,model.academicDraft)
+                assertEquals(preview,model.academicPreview)
+                assertEquals(pending,data().pendingAcademic)
+                assertEquals(baseline,committed())
+                compose.onNodeWithText("待确认记录未能移除，请重试；课表保留").assertIsDisplayed()
+                compose.onNodeWithText("知道了").performClick()
+            } finally {
+                db.execSQL("DROP TRIGGER test_deny_discard")
+            }
+        }
+        compose.runOnUiThread { model.requestDiscardAcademic();model.confirmDiscardAcademic() }
+        compose.waitUntil(5_000) { !model.academicBusy && data().pendingAcademic==null }
+        assertNull(model.academicDraft)
+        assertEquals("dismissed",data().academicCheck.status)
+        assertEquals(baseline,committed())
+
+        val files=AcademicDraftStore(context)
+        val residualFile=File(context.filesDir,"academic-drafts/$id.json")
+        compose.waitUntil(5_000) { !residualFile.exists() }
+        files.save(draft)
+        assertTrue(residualFile.exists())
+        val restoredState=SavedStateHandle(mapOf("academicDraft" to id,"pages" to arrayListOf("IMPORT")))
+        val fresh=DolphinViewModel(context.applicationContext as Application,restoredState)
+        val store=ViewModelStore().apply { put("stale",fresh) }
+        try {
+            compose.waitUntil(5_000) { !fresh.academicBusy }
+            assertNull(fresh.academicDraft)
+            assertNull(restoredState.get<String>("academicDraft"))
+            assertNull(data().pendingAcademic)
+            assertTrue(residualFile.exists())
+            assertEquals(baseline,committed())
+        } finally {
+            store.clear()
+            files.delete(id)
+        }
     }
     @Test fun inspectingChangesDoesNotAcknowledgeOrWriteThePreview() {
         deliver(snapshot(date=true))
@@ -143,6 +199,31 @@ class NativeAcademicImportTest {
         compose.onNodeWithTag("schedule-difference-list").assertDoesNotExist()
         assertEquals(baseline,committed());assertNotNull(model.academicDraft);assertFalse(model.academicAcknowledged)
         scrollTo("确认导入");compose.onNodeWithText("确认导入").assertIsNotEnabled()
+    }
+    @Test fun firstUpgradeMigratesAnOlderDraftReferencedBySavedState() {
+        val id=UUID.randomUUID().toString()
+        val raw=snapshot(date=true)
+        val files=AcademicDraftStore(context)
+        val marker=context.getSharedPreferences("academic-upgrade",Context.MODE_PRIVATE)
+        val hadMigrated=marker.getBoolean("pendingMigrated",false)
+        files.save(AcademicDraft(id,baseline.schedule,raw,AcademicCodec.decode(raw)))
+        marker.edit().remove("pendingMigrated").commit()
+        val saved=SavedStateHandle(mapOf("academicDraft" to id,"pages" to arrayListOf("IMPORT")))
+        val fresh=DolphinViewModel(context.applicationContext as Application,saved)
+        val store=ViewModelStore().apply { put("legacy",fresh) }
+        try {
+            compose.waitUntil(5_000) { !fresh.academicBusy }
+            assertEquals(id,data().pendingAcademic?.id)
+            assertEquals(id,fresh.academicDraft?.id)
+            assertNotNull(fresh.academicPreview)
+            assertFalse(fresh.academicAcknowledged)
+            assertTrue(marker.getBoolean("pendingMigrated",false))
+            assertEquals(baseline,committed())
+        } finally {
+            store.clear()
+            files.delete(id)
+            marker.edit().putBoolean("pendingMigrated",hadMigrated).commit()
+        }
     }
     @Test fun invalidOrEmptyResultAndUnmatchedRequestsNeverTouchSavedSchedule() {
         val raw=JSONObject(snapshot()).put("rows",JSONArray()).toString()

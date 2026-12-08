@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_next_name">海豚课表 · 下一节课</string>
+    <string name="widget_day_name">海豚课表 · 今日课表</string>
+    <string name="widget_week_name">海豚课表 · 周课表</string>
+</resources>

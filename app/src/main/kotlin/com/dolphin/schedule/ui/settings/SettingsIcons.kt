@@ -18,7 +18,7 @@ import com.dolphin.schedule.ui.common.DolphinSymbol
 internal fun SettingsIconBadge(page: NativePage) {
     val resource=when(page) {
         NativePage.IMPORT,NativePage.FILE_IMPORT->R.drawable.ms_upload_file
-        NativePage.TERM->R.drawable.ms_calendar_month
+        NativePage.TERM,NativePage.CALENDAR->R.drawable.ms_calendar_month
         NativePage.TIMES->R.drawable.ms_schedule
         NativePage.NAVIGATION->R.drawable.ms_near_me
         NativePage.MANAGE->R.drawable.ms_event_note

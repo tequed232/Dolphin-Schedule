@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_course_row" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:paddingStart="3dp" android:paddingEnd="3dp" android:paddingBottom="4dp">
+    <TextView android:id="@+id/widget_course_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:textSize="14sp"/>
+    <TextView android:id="@+id/widget_course_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:maxLines="1" android:ellipsize="end" android:textSize="11sp"/>
+</LinearLayout>

@@ -60,8 +60,9 @@ class NativeFileImportTest {
             assertEquals("合成导师",grid.schedule.courses.first { it.name=="设计实践" }.teacher)
         }
     }
-    @Test fun nativeCsvPreviewNeedsConfirmationAndKeepsBooksAfterSave() {
-        load("课程.csv","课程名,星期,节次,周次\n原生导入课,周三,3-4,1-16单".toByteArray())
+    @Test fun nativeCsvPreviewNeedsConfirmationAndUndoSurvivesRecreation() {
+        val csv="课程名,星期,节次,周次\n原生导入课,周三,3-4,1-16单".toByteArray()
+        load("课程.csv",csv)
         assertEquals(baseline,data())
         scrollTo("确认导入");compose.onNodeWithText("确认导入").assertIsNotEnabled()
         val ack="已核对日期和内容，确认保存。教材、背景和偏好保留。"
@@ -69,6 +70,28 @@ class NativeFileImportTest {
         scrollTo("确认导入");compose.onNodeWithText("确认导入").performClick()
         compose.waitUntil(10_000) { !model.files.saving && data().schedule.courses.singleOrNull()?.name=="原生导入课" }
         assertEquals(baseline.books,data().books);assertEquals((1..16).filter { it%2==1 },data().schedule.courses.single().weeks)
+        assertEquals(baseline.schedule,data().fileImport?.before)
+        compose.onNodeWithText("系统日历").assertIsDisplayed().performClick()
+        compose.onNodeWithText("选择目标日历").assertIsDisplayed()
+        val imported=(repository.state.value as RepositoryState.Ready).snapshot
+        compose.runOnUiThread { model.open(NativePage.FILE_IMPORT) }
+        load("课程.csv",csv)
+        compose.runOnUiThread { model.files.showPreview();model.files.acknowledge(true);model.files.commit() }
+        compose.waitUntil(10_000) { !model.files.saving && !model.files.dirty }
+        assertEquals(imported,(repository.state.value as RepositoryState.Ready).snapshot)
+        compose.activityRule.scenario.recreate()
+        compose.activityRule.scenario.onActivity {
+            model=ViewModelProvider(it)[DolphinViewModel::class.java]
+            model.open(NativePage.IMPORT)
+        }
+        val action="撤销上次文件导入"
+        compose.onNodeWithTag("academic-import-list").performScrollToNode(hasText(action))
+        compose.onNodeWithText(action).performClick()
+        compose.onNodeWithText("恢复导入前的课表？").assertIsDisplayed()
+        assertEquals("原生导入课",data().schedule.courses.single().name)
+        compose.onNodeWithText("确认恢复课表").performClick()
+        compose.waitUntil(10_000) { !model.busy && data().fileImport==null }
+        assertEquals(baseline,data())
     }
     @Test fun workbookSelectionAndManualMappingSurviveStaleRepreviewAndFreshControllerRestore() {
         load("工作簿.xlsx",fixture("xlsx"))
@@ -85,7 +108,7 @@ class NativeFileImportTest {
         compose.runOnUiThread { model.files.repreview() };waitForRead()
         assertEquals(1,model.files.index);assertEquals(mapping,model.files.appliedMapping);assertEquals(changed.schedule,model.files.baseline);assertFalse(model.files.acknowledged)
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-        val fresh=FileImportController(context,repository,scope,SavedStateHandle(mapOf("fileDraft" to model.files.id)),{},{},{})
+        val fresh=FileImportController(context,repository,scope,SavedStateHandle(mapOf("fileDraft" to model.files.id)),{_,_->},{})
         try { compose.waitUntil(20_000) { !fresh.busy };assertNull(fresh.error);assertEquals(1,fresh.index);assertEquals(mapping,fresh.appliedMapping);assertEquals(changed.schedule,fresh.baseline);assertEquals(model.files.preview!!.schedule.courses.map { it.name },fresh.preview!!.schedule.courses.map { it.name });assertFalse(fresh.acknowledged) } finally { scope.cancel() }
         compose.runOnUiThread { model.files.showPreview() }
         compose.onNodeWithText("Excel · 合并网格").assertIsDisplayed()

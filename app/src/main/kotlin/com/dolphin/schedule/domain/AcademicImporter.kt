@@ -67,7 +67,7 @@ object AcademicImporter {
     }
     fun difference(before: Schedule,after: Schedule): ScheduleDifference = compareSchedules(before,after)
     fun apply(data: AppData,schedule: Schedule): AppData=data.copy(schedule=validateSchedule(schedule,allowEmpty=false),onboarded=true,pendingAcademic=null,
-        academicImport=AcademicHistory("gdcmxy",schedule.term.name,Instant.now().toString(),data.schedule,schedule))
+        academicImport=AcademicHistory("gdcmxy",schedule.term.name,Instant.now().toString(),data.schedule,schedule),fileImport=null)
     fun undo(data: AppData,expected: Schedule): AppData {
         require(data.schedule==expected) { "课表已变化，请重新查看撤销预览" }
         val history=requireNotNull(data.academicImport) { "没有可撤销的教务导入" }

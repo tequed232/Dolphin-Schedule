@@ -15,6 +15,13 @@ class AppDataCodecTest {
     @Test fun nativeRoundTripPreservesScheduleBooksPreferencesBackgroundAndUndo() {
         val data=fixture();assertEquals(data,AppDataCodec.decode(AppDataCodec.encode(data)))
     }
+    @Test fun fileImportUndoRecordCoexistsWithLegacyAcademicHistory() {
+        val data=fixture()
+        val record=FileImportHistory("2026-10-27T00:00:00Z",data.schedule,true)
+        val updated=data.copy(fileImport=record)
+        assertEquals(updated,AppDataCodec.decode(AppDataCodec.encode(updated)))
+        assertNull(AppDataCodec.decode(AppDataCodec.encode(data)).fileImport)
+    }
     @Test fun retiredPreferencesInOldBackupDoNotRestoreRemovedFeatures() {
         val original=fixture();val raw=AppDataCodec.parseObject(AppDataCodec.encode(original))
         raw.put("holidays",JSONArray().put("old cache"))

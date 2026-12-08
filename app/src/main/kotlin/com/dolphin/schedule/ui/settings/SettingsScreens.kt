@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dolphin.schedule.BuildConfig
+import com.dolphin.schedule.R
 import com.dolphin.schedule.data.AppDataCodec
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.DolphinViewModel
@@ -28,6 +29,7 @@ import com.dolphin.schedule.ui.appearance.NativeAppearanceSettings
 import com.dolphin.schedule.ui.appearance.NativeBackgroundScreen
 import com.dolphin.schedule.ui.appearance.NativeSafeAreaSettings
 import com.dolphin.schedule.ui.books.NativeBooksScreen
+import com.dolphin.schedule.ui.common.DolphinSymbol
 import com.dolphin.schedule.ui.importing.NativeFileImportScreen
 import com.dolphin.schedule.ui.importing.NativeImportScreen
 import com.dolphin.schedule.ui.notifications.NativeNotificationSettings
@@ -51,7 +53,7 @@ fun NativeSettingsScreen(data: AppData,model: DolphinViewModel,bottomClearance: 
             Text(data.schedule.term.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
             Text("${data.schedule.courses.size} 门课程 · ${data.schedule.term.weeks} 周 · ${data.schedule.periods.size} 节",style=MaterialTheme.typography.bodyMedium)
         } } }
-        item { SettingsGroup("课表",listOf(NativePage.IMPORT,NativePage.MANAGE,NativePage.TERM,NativePage.TIMES,NativePage.BOOKS),model) }
+        item { SettingsGroup("课表",listOf(NativePage.IMPORT,NativePage.MANAGE,NativePage.TERM,NativePage.TIMES,NativePage.BOOKS,NativePage.CALENDAR),model) }
         item { SettingsGroup("显示",listOf(NativePage.HOME,NativePage.APPEARANCE,NativePage.NAVIGATION),model) }
         item { SettingsGroup("应用",listOf(NativePage.NOTIFICATIONS,NativePage.UPDATES,NativePage.DATA,NativePage.ABOUT),model) }
     }
@@ -73,9 +75,23 @@ private fun SettingsGroup(title: String,pages: List<NativePage>,model: DolphinVi
 }
 
 @Composable
-fun NativeSettingsPage(page: NativePage,data: AppData,model: DolphinViewModel,onAcademic: (Boolean)->Unit={},reducedBackground: Boolean=false) {
+fun NativeSettingsPage(page: NativePage,data: AppData,model: DolphinViewModel,onAcademic: (Boolean)->Unit={},reducedBackground: Boolean=false,preview: Boolean=false) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) { TextButton(onClick={model.back()}) { Text("‹ 返回") };Text(page.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold) }
+        Row(
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(4.dp),
+        ) {
+            TextButton(
+                onClick={model.back()},
+                contentPadding=PaddingValues(start=6.dp,end=8.dp),
+            ) {
+                DolphinSymbol(R.drawable.ic_page_back,Modifier.size(20.dp))
+                Spacer(Modifier.width(3.dp))
+                Text("返回")
+            }
+            Text(page.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
+        }
         when(page) {
             NativePage.IMPORT -> NativeImportScreen(data,model,onAcademic)
             NativePage.FILE_IMPORT -> NativeFileImportScreen(data,model.files)
@@ -84,7 +100,7 @@ fun NativeSettingsPage(page: NativePage,data: AppData,model: DolphinViewModel,on
             NativePage.SAFE_AREA -> NativeSafeAreaSettings(data,model)
             NativePage.MANAGE -> LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 item { Button(onClick={model.startEdit(data)},modifier=Modifier.fillMaxWidth()) { Text("添加课程") } }
-                items(data.schedule.courses.sortedWith(compareBy<Course>{it.day}.thenBy { it.start }.thenBy { it.name }),key={it.id}) { c -> CourseCard(c,data.schedule,{model.show(c)},Modifier.fillMaxWidth()) }
+                items(data.schedule.courses.sortedWith(compareBy<Course>{it.day}.thenBy { it.start }.thenBy { it.name }),key={it.id}) { c -> CourseCard(c,data.schedule,{origin -> model.show(c,null,origin)},Modifier.fillMaxWidth()) }
                 if(data.schedule.courses.isEmpty())item { Text("还没有课程",Modifier.padding(20.dp),color=MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             NativePage.TERM -> TermSettings(data,model)
@@ -99,7 +115,8 @@ fun NativeSettingsPage(page: NativePage,data: AppData,model: DolphinViewModel,on
             NativePage.NAVIGATION -> SchoolSettings(data,model)
             NativePage.NOTIFICATIONS -> NativeNotificationSettings(data,model)
             NativePage.DATA -> BackupSettings(data,model)
-            NativePage.UPDATES -> NativeUpdateScreen(model.support,model::message)
+            NativePage.CALENDAR -> SystemCalendarScreen(data.schedule)
+            NativePage.UPDATES -> NativeUpdateScreen(model.support,model::message,checkOnEntry=!preview)
             NativePage.ABOUT -> NativeAboutScreen(model::openGuide,{model.open(NativePage.UPDATES)},model::message)
         }
     }

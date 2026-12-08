@@ -1,0 +1,17 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <LinearLayout android:id="@+id/widget_week_1" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"/>
+    <LinearLayout android:id="@+id/widget_week_2" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"/>
+    <LinearLayout android:id="@+id/widget_week_3" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"/>
+    <LinearLayout android:id="@+id/widget_week_4" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"/>
+    <LinearLayout android:id="@+id/widget_week_5" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"/>
+    <LinearLayout android:id="@+id/widget_week_6" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"/>
+    <LinearLayout android:id="@+id/widget_week_7" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"/>
+</LinearLayout>

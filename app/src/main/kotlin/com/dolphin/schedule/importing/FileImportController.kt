@@ -10,16 +10,19 @@ import com.dolphin.schedule.academic.AcademicPolicy
 import com.dolphin.schedule.data.AppDataCodec
 import com.dolphin.schedule.data.NativeRepository
 import com.dolphin.schedule.data.RepositoryState
+import com.dolphin.schedule.domain.FileImportHistory
 import com.dolphin.schedule.domain.Schedule
+import com.dolphin.schedule.domain.compareSchedules
 import com.dolphin.schedule.domain.validateSchedule
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
 private data class FileDraft(val id: String,val name: String,val format: ImportFormat?=null,val sheet: Int=0,val mapping: SheetMapping?=null,val base: Schedule?=null,val date: String?=null)
-class FileImportController(private val context: Context,private val repository: NativeRepository,private val scope: CoroutineScope,private val saved: SavedStateHandle,private val onSaved: ()->Unit,private val onLeave: ()->Unit,private val message: (String)->Unit) {
+class FileImportController(private val context: Context,private val repository: NativeRepository,private val scope: CoroutineScope,private val saved: SavedStateHandle,private val onSaved: (String,Boolean)->Unit,private val onLeave: ()->Unit) {
     private val folder=File(context.filesDir,"file-import-drafts")
     private var draft by mutableStateOf<FileDraft?>(null)
     val name get()=draft?.name.orEmpty()
@@ -131,7 +134,23 @@ class FileImportController(private val context: Context,private val repository: 
         if(busy || saving || !acknowledged)return
         saving=true;error=null
         job=scope.launch {
-            try { repository.update(base) { it.copy(schedule=validateSchedule(if(candidate.onlyConfiguration)candidate.schedule else candidate.schedule.copy(courses=candidate.schedule.courses.map { c -> c.copy(source="file") })),onboarded=true) };clear();message(if(candidate.onlyConfiguration)"作息已更新，课程保留" else "课表已导入");onSaved() }
+            try {
+                val schedule=validateSchedule(if(candidate.onlyConfiguration)candidate.schedule else candidate.schedule.copy(courses=candidate.schedule.courses.map { it.copy(source="file") }))
+                val changed=compareSchedules(base,schedule).hasChanges
+                repository.update(base) { current ->
+                    if(!changed)current.copy(onboarded=true)
+                    else current.copy(
+                        schedule=schedule,onboarded=true,
+                        fileImport=FileImportHistory(Instant.now().toString(),current.schedule,candidate.onlyConfiguration),
+                    )
+                }
+                clear()
+                onSaved(when {
+                    !changed -> "课表没有变化"
+                    candidate.onlyConfiguration -> "作息已更新，课程保留"
+                    else -> "课表已导入"
+                },changed)
+            }
             catch(cancelled: CancellationException) { throw cancelled }
             catch(failure: Exception) { error=failure.message ?: "保存未完成，导入内容仍保留" }
             finally { saving=false }

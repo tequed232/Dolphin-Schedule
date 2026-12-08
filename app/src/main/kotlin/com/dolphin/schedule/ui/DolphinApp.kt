@@ -1,31 +1,42 @@
 package com.dolphin.schedule.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dolphin.schedule.data.RepositoryState
+import com.dolphin.schedule.domain.AppData
 import com.dolphin.schedule.domain.Preferences
 import com.dolphin.schedule.domain.homeCourse
 import com.dolphin.schedule.ui.appearance.SavedBackground
 import com.dolphin.schedule.ui.books.NativeBookEditor
 import com.dolphin.schedule.ui.common.DolphinTheme
+import com.dolphin.schedule.ui.common.DolphinMotion
 import com.dolphin.schedule.ui.common.SystemBarAppearance
 import com.dolphin.schedule.ui.common.dolphinInsets
 import com.dolphin.schedule.ui.common.observeDolphinPerformance
 import com.dolphin.schedule.ui.common.rememberNativePerformance
 import com.dolphin.schedule.ui.navigation.CapsuleNavigation
-import com.dolphin.schedule.ui.MainTab
+import com.dolphin.schedule.ui.navigation.PageLocation
 import com.dolphin.schedule.ui.navigation.rememberPageMotion
 import com.dolphin.schedule.ui.navigation.rememberPredictivePageBack
 import androidx.compose.ui.platform.testTag
@@ -38,6 +49,7 @@ import com.dolphin.schedule.ui.timetable.CourseEditor
 import com.dolphin.schedule.ui.timetable.HomeIcon
 import com.dolphin.schedule.ui.timetable.HomeSymbol
 import com.dolphin.schedule.ui.timetable.LayoutDialogs
+import com.dolphin.schedule.ui.timetable.LayoutEditToolbar
 import com.dolphin.schedule.ui.timetable.NativeDayScreen
 import com.dolphin.schedule.ui.timetable.NativeSearchScreen
 import com.dolphin.schedule.ui.timetable.NativeWeekScreen
@@ -56,19 +68,41 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
         DolphinTheme(preferences) {
             SystemBarAppearance()
             val snack=remember { SnackbarHostState() }
-            LaunchedEffect(model) { model.messages.collect { snack.showSnackbar(it) } }
+            LaunchedEffect(model) {
+                model.messages.collect { notice ->
+                    val action=if(notice.calendarAction)"系统日历" else null
+                    if(snack.showSnackbar(notice.text,actionLabel=action,duration=SnackbarDuration.Short)==SnackbarResult.ActionPerformed)
+                        model.open(NativePage.CALENDAR)
+                }
+            }
             val page=model.pages.lastOrNull()
             val performance=rememberNativePerformance(preferences.performance)
-            val pageMotion=rememberPageMotion(model.tab,page,model.pages.size,performance.reduced)
+            val location = PageLocation(model.tab, page, model.pages.size)
+            var previewCompletedAt by remember { mutableStateOf<PageLocation?>(null) }
+            val previewCompleted = previewCompletedAt == location
+            val pageMotion = rememberPageMotion(location, performance.reduced, previewCompleted)
+            SideEffect { if (previewCompleted) previewCompletedAt = null }
             val savedTabs=rememberSaveableStateHolder()
             val safeInsets=dolphinInsets(preferences)
             val safeBottom=with(LocalDensity.current) { safeInsets.getBottom(this).toDp() }
             val keyboard=WindowInsets.ime.getBottom(LocalDensity.current)>0
+            val layoutEditing=page==null && model.tab==MainTab.GRID && model.layout.selectedId!=null
             val predictiveBack=rememberPredictivePageBack(
-                enabled=page!=null && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
-                route=page,reduced=performance.reduced,
-            ) { model.back() }
-            BackHandler(enabled=page==null && model.layout.selectedId!=null && model.edit==null && model.detailId==null && model.periodEdit==null) { model.layout.exit() }
+                enabled=(page!=null || layoutEditing) && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
+                route=if (page != null) location else model.layout.selectedId,
+                reduced=performance.reduced,
+                preview=page != null && model.canPreviewPageBack(page),
+            ) { completed ->
+                if (layoutEditing) {
+                    model.layout.requestExit()
+                } else {
+                    val depth = model.pages.size
+                    model.back()
+                    if (completed && model.pages.size < depth) {
+                        previewCompletedAt = PageLocation(model.tab, model.pages.lastOrNull(), model.pages.size)
+                    }
+                }
+            }
             BackHandler(enabled=model.showGuide) { model.finishGuide() }
             val performanceObserver=if(data?.background!=null && preferences.backgroundEnabled)Modifier.observeDolphinPerformance(performance) else Modifier
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(performanceObserver)) {
@@ -91,25 +125,57 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                         is RepositoryState.Ready -> {
                             val value=current.snapshot.data
                             val welcome=!value.onboarded || model.showGuide
-                            Column(Modifier.fillMaxSize().then(pageMotion).then(predictiveBack).testTag("page-content")) {
-                                if(!welcome && page==null && value.pendingAcademic!=null)com.dolphin.schedule.ui.importing.AcademicPendingBanner(model::openAcademicUpdate)
-                                if(welcome)NativeWelcomeScreen(model.busy,{model.finishGuide("import")},{model.finishGuide("manual")},{model.finishGuide()})
-                                else if(page!=null) NativeSettingsPage(page,value,model,onAcademic,performance.reduced)
-                                else savedTabs.SaveableStateProvider(model.tab) { when(model.tab) {
-                                    MainTab.LIST -> NativeDayScreen(value,model,72.dp+safeBottom)
-                                    MainTab.GRID -> NativeWeekScreen(value,model,72.dp+safeBottom)
-                                    MainTab.SEARCH -> NativeSearchScreen(value,model,if(keyboard)0.dp else 72.dp+safeBottom)
-                                    MainTab.SETTINGS -> NativeSettingsScreen(value,model,72.dp+safeBottom)
-                                } }
+                            if (!welcome && predictiveBack.previewVisible) {
+                                val previousPage = model.pages.getOrNull(model.pages.lastIndex - 1)
+                                Box(
+                                    Modifier.fillMaxSize()
+                                        .then(predictiveBack.destination)
+                                        .clearAndSetSemantics {
+                                            testTag = "back-preview"
+                                            hideFromAccessibility()
+                                        }
+                                        .pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        },
+                                ) {
+                                    Column(Modifier.fillMaxSize()) {
+                                        DestinationContent(previousPage, value, model, savedTabs, safeBottom, keyboard, performance.reduced, onAcademic, preview = true)
+                                    }
+                                    if (previousPage == null && !keyboard) {
+                                        CapsuleNavigation(
+                                            model.tab, {},
+                                            Modifier.align(Alignment.BottomCenter).padding(start=16.dp, end=16.dp, top=8.dp, bottom=8.dp).widthIn(max=320.dp).fillMaxWidth(),
+                                            reduced = true,
+                                        )
+                                    }
+                                }
                             }
-                            if(!welcome && page==null && !keyboard && !model.books.open)CapsuleNavigation(model.tab,model::select,Modifier.align(Alignment.BottomCenter).padding(start=16.dp,end=16.dp,top=8.dp,bottom=8.dp+safeBottom).widthIn(max=320.dp).fillMaxWidth(),reduced=performance.reduced)
+                            Column(Modifier.fillMaxSize().then(pageMotion).then(predictiveBack.foreground).testTag("page-content")) {
+                                if(welcome)NativeWelcomeScreen(model.busy,{model.finishGuide("import")},{model.finishGuide("manual")},{model.finishGuide()})
+                                else DestinationContent(page, value, model, savedTabs, safeBottom, keyboard, performance.reduced, onAcademic)
+                            }
+                            if(!welcome && page==null && !keyboard && !model.books.open)Crossfade(
+                                targetState=layoutEditing,
+                                modifier=Modifier.align(Alignment.BottomCenter).padding(start=16.dp,end=16.dp,top=8.dp,bottom=8.dp+safeBottom).widthIn(max=320.dp).fillMaxWidth(),
+                                animationSpec=tween(if(performance.reduced)0 else DolphinMotion.SELECTION),
+                                label="课表编辑工具栏",
+                            ) { editing ->
+                                if(editing)LayoutEditToolbar(model.layout,model::editLayoutFields)
+                                else CapsuleNavigation(model.tab,{ if(!layoutEditing)model.select(it) },Modifier.fillMaxWidth(),reduced=performance.reduced)
+                            }
                             if(!welcome && page==null && !keyboard && model.tab in listOf(MainTab.LIST,MainTab.GRID) && value.settings.showNavigation && model.layout.selectedId==null) {
                                 val now=rememberTimetableNow()
                                 homeCourse(value.schedule,model.selectedDate,now)?.let { next ->
                                     SmallFloatingActionButton(onClick={model.navigate(next.course)},modifier=Modifier.align(Alignment.BottomEnd).padding(end=20.dp,bottom=80.dp+safeBottom).semantics { contentDescription="导航课程" },containerColor=MaterialTheme.colorScheme.primaryContainer) { HomeSymbol(HomeIcon.NAVIGATE) }
                                 }
                             }
-                            model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let { CourseDetails(it,value,model) } }
+                            model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let {
+                                key(id) { CourseDetails(it,value,model,performance.reduced) }
+                            } }
                             model.edit?.let { plan -> key(plan.seed.id) { CourseEditor(plan,value,model) } }
                             model.periodEdit?.let { plan -> key(plan.index) { PeriodEditor(plan,model) } }
                             if(model.books.open)NativeBookEditor(model.books,value.settings)
@@ -121,13 +187,48 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             model.error?.let { message -> AlertDialog(onDismissRequest={model.error=null},title={Text("操作未完成")},text={Text(message)},confirmButton={TextButton(onClick={model.error=null}) { Text("知道了") }}) }
             LayoutDialogs(model.layout)
             model.notifications.info?.let { text -> AlertDialog(onDismissRequest={model.notifications.info=null},title={Text("通知状态")},text={Text(text)},confirmButton={TextButton(onClick={model.notifications.info=null}) { Text("知道了") }}) }
-            if(model.discardAcademic)AlertDialog(onDismissRequest={model.discardAcademic=false},title={Text("放弃这次识别？")},text={Text("识别结果尚未导入，已保存的课表不会改变。")},confirmButton={TextButton(onClick=model::confirmDiscardAcademic) { Text("放弃识别") }},dismissButton={TextButton(onClick={model.discardAcademic=false}) { Text("继续核对") }})
+            if(model.discardAcademic)AlertDialog(
+                onDismissRequest={if(!model.academicBusy)model.discardAcademic=false},
+                title={Text("放弃这次识别？")},text={Text("识别结果尚未导入，已保存的课表不会改变。")},
+                confirmButton={TextButton(onClick=model::confirmDiscardAcademic,enabled=!model.academicBusy) { Text("放弃识别") }},
+                dismissButton={TextButton(onClick={model.discardAcademic=false},enabled=!model.academicBusy) { Text("继续核对") }},
+            )
             model.collision?.let { collision -> AlertDialog(
                 onDismissRequest={model.collision=null},title={Text("与现有课程时间重叠")},
                 text={Text(collision.collisions.joinToString("\n") { it.name }+"\n\n仍要保留这门课程吗？")},
                 confirmButton={TextButton(enabled=!model.busy,onClick={model.collision=null;model.saveCourse(collision.course,true)}) { Text("仍然保存") }},
                 dismissButton={TextButton(onClick={model.collision=null}) { Text("继续编辑") }},
             ) }
+        }
+    }
+}
+
+@Composable
+private fun DestinationContent(
+    page: NativePage?,
+    data: AppData,
+    model: DolphinViewModel,
+    savedTabs: SaveableStateHolder,
+    safeBottom: Dp,
+    keyboard: Boolean,
+    reduced: Boolean,
+    onAcademic: (Boolean) -> Unit,
+    preview: Boolean = false,
+) {
+    if (page != null) {
+        NativeSettingsPage(page, data, model, onAcademic, reduced, preview)
+        return
+    }
+    if (data.pendingAcademic != null) {
+        com.dolphin.schedule.ui.importing.AcademicPendingBanner(model::openAcademicUpdate)
+    }
+    val clearance = 72.dp + safeBottom
+    savedTabs.SaveableStateProvider(model.tab) {
+        when (model.tab) {
+            MainTab.LIST -> NativeDayScreen(data, model, clearance)
+            MainTab.GRID -> NativeWeekScreen(data, model, clearance, reducedMotion = reduced)
+            MainTab.SEARCH -> NativeSearchScreen(data, model, if (keyboard) 0.dp else clearance)
+            MainTab.SETTINGS -> NativeSettingsScreen(data, model, clearance)
         }
     }
 }

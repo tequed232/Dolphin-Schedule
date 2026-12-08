@@ -18,12 +18,18 @@ fun compareSchedules(before: Schedule,after: Schedule): ScheduleDifference {
     val old=before.courses.indices.toMutableSet();val next=after.courses.indices.toMutableSet()
     val identical=after.courses.indices.groupBy { content(after.courses[it]) }
         .mapValues { (_,indices)->java.util.ArrayDeque(indices) }
+    val changed=mutableListOf<CourseModification>()
+    val samePeriods=before.periods==after.periods
     var unchanged=0
     before.courses.forEachIndexed { index,course ->
         val match=identical[content(course)]?.pollFirst()
-        if(match!=null) { old.remove(index);next.remove(match);unchanged++ }
+        if(match!=null) {
+            old.remove(index);next.remove(match)
+            val matched=after.courses[match]
+            if(samePeriods || sectionDescription(course,before)==sectionDescription(matched,after))unchanged++
+            else changed+=CourseModification(course,matched)
+        }
     }
-    val changed=mutableListOf<CourseModification>()
     fun pairUnique(key: (Course)->Any?) {
         val oldGroups=old.groupBy { key(before.courses[it]) }
         val nextGroups=next.groupBy { key(after.courses[it]) }
@@ -69,7 +75,7 @@ fun courseDifferenceFields(change: CourseModification,before: Schedule?=null,aft
 
 fun weekdayLabel(day: Int): String=listOf("周一","周二","周三","周四","周五","周六","周日").getOrNull(day-1) ?: "星期 $day"
 private fun sectionRange(course: Course)=if(course.start==course.end)"第 ${course.start} 节" else "第 ${course.start}—${course.end} 节"
-private fun sectionDescription(course: Course,schedule: Schedule?): String {
+internal fun sectionDescription(course: Course,schedule: Schedule?): String {
     if(schedule==null)return sectionRange(course)
     val start=schedule.periods.getOrNull(course.start-1)?.start.orEmpty()
     val end=schedule.periods.getOrNull(course.end-1)?.end.orEmpty()

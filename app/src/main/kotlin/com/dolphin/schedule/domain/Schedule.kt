@@ -19,12 +19,14 @@ data class Schedule(val term: Term, val periods: List<Period>, val courses: List
 data class Book(val title: String = "", val publisher: String = "", val edition: String = "", val cover: String? = null, val text: String = "", val source: String = "manual")
 data class Background(val url: String, val name: String, val width: Int, val height: Int, val sourceWidth: Int, val sourceHeight: Int)
 data class AcademicHistory(val school: String, val term: String, val importedAt: String, val before: Schedule, val after: Schedule)
+data class FileImportHistory(val importedAt: String,val before: Schedule,val onlyConfiguration: Boolean)
 data class PendingAcademicUpdate(val id: String,val raw: String,val baseline: Schedule,val receivedAt: String,val confirmedDate: String?=null)
 data class AcademicCheckState(val status: String="idle",val checkedAt: String?=null,val message: String="")
 data class AppData(
     val schedule: Schedule = defaultSchedule(), val books: Map<String, Book> = emptyMap(), val settings: Preferences = Preferences(),
     val background: Background? = null, val onboarded: Boolean = false, val academicImport: AcademicHistory? = null,
     val pendingAcademic: PendingAcademicUpdate? = null,val academicCheck: AcademicCheckState = AcademicCheckState(),
+    val fileImport: FileImportHistory? = null,
 )
 data class Preferences(
     val timetableMode: String = "list",

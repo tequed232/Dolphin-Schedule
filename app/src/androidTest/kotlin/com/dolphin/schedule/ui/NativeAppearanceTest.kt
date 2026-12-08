@@ -152,15 +152,50 @@ class NativeAppearanceTest {
         openBackground();val before=data()
         compose.onNodeWithTag("background-picker").performClick()
         val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
-        fun find(node: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+        fun find(node: android.view.accessibility.AccessibilityNodeInfo?,matches: (android.view.accessibility.AccessibilityNodeInfo)->Boolean): android.view.accessibility.AccessibilityNodeInfo? {
             if(node==null)return null
-            if(node.contentDescription?.toString()?.startsWith("$name,")==true)return node
-            for(i in 0 until node.childCount)find(node.getChild(i))?.let { return it };return null
+            if(matches(node))return node
+            for(i in 0 until node.childCount)find(node.getChild(i),matches)?.let { return it };return null
         }
-        compose.waitUntil(15_000) { find(automation.rootInActiveWindow)!=null }
-        assertTrue(find(automation.rootInActiveWindow)!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
-        compose.waitUntil(15_000) { !model.background.busy && data().background?.name==name }
-        assertNull(model.background.error);assertTrue(data().settings.backgroundEnabled)
+        fun imageNode()=find(automation.rootInActiveWindow) {
+            val description=it.contentDescription?.toString()
+            it.isVisibleToUser && !it.isEditable && (it.text?.toString()==name || description==name || description?.startsWith("$name,")==true)
+        }
+        compose.waitUntil(10_000) {
+            automation.rootInActiveWindow?.packageName?.toString()?.contains("documentsui")==true
+        }
+        if(imageNode()==null) {
+            // Some DocumentsUI versions omit newly added images from the Recent grid.
+            val search=find(automation.rootInActiveWindow) { it.viewIdResourceName?.endsWith(":id/option_menu_search")==true }
+            assertTrue(search?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)==true)
+            fun searchField()=find(automation.rootInActiveWindow) { it.isEditable && it.viewIdResourceName?.endsWith(":id/search_src_text")==true }
+            compose.waitUntil(10_000) { searchField()!=null }
+            val query=android.os.Bundle().apply {
+                putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,name)
+            }
+            assertTrue(searchField()!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,query))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+        }
+        compose.waitUntil(15_000) { imageNode()!=null }
+        automation.waitForIdle(250,5_000)
+        val bounds=android.graphics.Rect().also { imageNode()!!.getBoundsInScreen(it) }
+        assertFalse(bounds.isEmpty)
+        // DocumentsUI 的 GridView 项不公开单项点击动作，使用系统触控路径。
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}")
+        ).use { it.readBytes() }
+        try {
+            compose.waitUntil(15_000) { !model.background.busy }
+        } catch(timeout: ComposeTimeoutException) {
+            automation.takeScreenshot()?.let { bitmap ->
+                File(context.cacheDir,"background-picker-failure.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
+                bitmap.recycle()
+            }
+            throw timeout
+        }
+        assertNull(model.background.error)
+        assertEquals(name,data().background?.name)
+        assertTrue(data().settings.backgroundEnabled)
         assertEquals(before.schedule,data().schedule);assertEquals(before.books,data().books)
         assertEquals(400,data().background?.sourceWidth);assertEquals(800,data().background?.sourceHeight)
     }

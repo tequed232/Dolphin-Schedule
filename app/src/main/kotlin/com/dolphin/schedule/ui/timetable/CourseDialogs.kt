@@ -10,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -26,11 +29,22 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CourseDetails(course: Course,data: AppData,model: DolphinViewModel) {
+fun CourseDetails(course: Course,data: AppData,model: DolphinViewModel,reducedMotion: Boolean=false) {
     var deleting by rememberSaveable(course.id) { mutableStateOf(false) }
     // 详情内容较长时直接展开，让滚动区域与屏幕内的实际可用高度一致。
     val sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)
-    ModalBottomSheet(onDismissRequest={model.detailId=null},sheetState=sheetState,containerColor=MaterialTheme.colorScheme.surface) {
+    val windowSize = LocalWindowInfo.current.containerSize
+    val initialWindowSize = remember { windowSize }
+    val origin = model.detailOrigin.takeUnless { reducedMotion || windowSize != initialWindowSize }
+    val surface = MaterialTheme.colorScheme.surface
+    val motion = if (origin == null) Modifier else courseDetailMotion(origin, sheetState, surface)
+    ModalBottomSheet(
+        onDismissRequest={if (model.detailId == course.id) model.detailId=null},
+        modifier=motion,
+        sheetState=sheetState,
+        containerColor=if (origin == null) surface else Color.Transparent,
+        contentColor=MaterialTheme.colorScheme.onSurface,
+    ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=24.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Text(course.name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
             DetailLine("时间",coursePeriod(course,data.schedule))
@@ -86,13 +100,12 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
     var discard by rememberSaveable { mutableStateOf(false) }
     val dirty=name!=seed.name || teacher!=seed.teacher || room!=seed.room || notes!=seed.notes || day!=seed.day || start!=seed.start || end!=seed.end || weeks!=compactWeeks(seed.weeks) || temporary!=seed.temporary || color!=seed.color || (temporary && date!=seed.specificDate)
     fun close() { if(model.busy)return;if(dirty)discard=true else model.cancelEdit() }
-    Dialog(onDismissRequest={close()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnBackPress=false)) {
-        SystemBarAppearance()
+    val editor: @Composable (Modifier) -> Unit = { modifier ->
         val predictiveBack=rememberPredictivePageBack(enabled=true,route=plan.seed.id) { close() }
         Scaffold(
-            modifier=Modifier.fillMaxSize().imePadding().then(predictiveBack),containerColor=MaterialTheme.colorScheme.background,
-            contentWindowInsets=insets,
-            topBar={Row(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+            modifier=modifier.then(predictiveBack.foreground),containerColor=MaterialTheme.colorScheme.background,
+            contentWindowInsets=if(plan.inline)WindowInsets(0,0,0,0) else insets,
+            topBar={Row(Modifier.windowInsetsPadding(if(plan.inline)WindowInsets(0,0,0,0) else insets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick={close()},enabled=!model.busy) { Text("取消") }
                 Text(if(plan.original==null)"添加课程" else "编辑课程",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
                 Button(enabled=!model.busy,onClick={
@@ -104,7 +117,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                         validateSchedule(data.schedule.copy(courses=listOf(updated)))
                         fieldError=null;model.saveCourse(updated)
                     }.onFailure { fieldError=it.message ?: "请检查课程信息" }
-                }) { Text(if(model.busy)"保存中" else "保存") }
+                }) { Text(if(model.busy)"保存中" else if(plan.layoutFields)"应用" else "保存") }
             } },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -113,6 +126,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                     OutlinedTextField(teacher,{teacher=it.take(500)},Modifier.weight(1f),label={Text("教师")},singleLine=true,shape=RoundedCornerShape(16.dp))
                     OutlinedTextField(room,{room=it.take(500)},Modifier.weight(1f),label={Text("教室")},singleLine=true,shape=RoundedCornerShape(16.dp))
                 }
+                if(!plan.layoutFields) {
                 Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
                     Row(Modifier.padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("指定日期",style=MaterialTheme.typography.titleSmall);Text("只在选定的一天上课",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) };Switch(checked=temporary,onCheckedChange={temporary=it}) }
                 }
@@ -134,6 +148,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                     PeriodMenu("开始节次",start,data.schedule,Modifier.weight(1f)) { start=it;if(end<it)end=it }
                     PeriodMenu("结束节次",end,data.schedule,Modifier.weight(1f)) { end=it;if(start>it)start=it }
                 }
+                }
                 Text("课程颜色",style=MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { COURSE_COLORS.forEachIndexed { index,value ->
                     val palette=coursePalette(value)
@@ -144,6 +159,19 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
             }
         }
         if(discard)AlertDialog(onDismissRequest={discard=false},title={Text("放弃这次修改？")},text={Text("尚未保存的内容会被丢弃。")},confirmButton={TextButton(onClick={discard=false;model.cancelEdit()}) { Text("放弃修改") }},dismissButton={TextButton(onClick={discard=false}) { Text("继续编辑") }})
+    }
+    if(plan.inline) {
+        Box(Modifier.fillMaxSize().imePadding().testTag("inline-course-editor")) {
+            Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
+            Surface(
+                modifier=Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom)).fillMaxWidth().fillMaxHeight(.72f),
+                shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),
+                shadowElevation=8.dp,
+            ) { editor(Modifier.fillMaxSize()) }
+        }
+    } else Dialog(onDismissRequest={close()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnBackPress=false)) {
+        SystemBarAppearance()
+        editor(Modifier.fillMaxSize().imePadding())
     }
 }
 

@@ -69,6 +69,7 @@ class NativeSupportFlowTest {
         assertEquals(fixture.copy(onboarded=true),currentData())
 
         compose.onNodeWithContentDescription("设置").performClick()
+        compose.onNodeWithText("系统日历").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("导航与学校").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("关于").performScrollTo().assertIsDisplayed()
         // performScrollTo 只知道滚动容器的视口；悬浮胶囊仍可能盖住底部条目。
@@ -76,8 +77,8 @@ class NativeSupportFlowTest {
         compose.onRoot().performTouchInput { swipeUp(durationMillis=300) }
         compose.waitForIdle()
         assertTrue(compose.onNodeWithText("关于").fetchSemanticsNode().boundsInRoot.bottom < compose.onNodeWithTag("capsule-navigation").fetchSemanticsNode().boundsInRoot.top)
-        listOf("系统日历同步","日历同步","节假日","假期").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
-        assertFalse(NativePage.entries.any { it.name in setOf("CALENDAR","HOLIDAYS") })
+        listOf("节假日","假期").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        assertFalse(NativePage.entries.any { it.name=="HOLIDAYS" })
         compose.onNodeWithText("关于").performClick()
         try { compose.waitUntil(5_000) { compose.onNodeWithTag("native-about").isDisplayed() } }
         catch(failure: Throwable) {
