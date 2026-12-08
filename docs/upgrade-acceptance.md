@@ -76,6 +76,7 @@ Android Debug 主包与设备测试包构建、Node 检查、Lint 和 119 个 JV
 
 ## 产物和真机检查
 
+- 当前本地签名的优化版 APK 在全新 Android 8.0（API 26、Google APIs x86、镜像修订 16）模拟器安装并冷启动，设备中的 APK 与本地测试产物 SHA-256 一致。完成首次引导、合成课程保存和强停后重启，课程名、教师、教室、节次和作息均保留。两次独立系统返回依次关闭课程详情、返回日课表。镜像的 Chrome WebView 69 缺少教务多 Profile 能力，App 显示「请更新系统 WebView」并安全返回。随后通过系统文件选择器导入合成 CSV，确认按钮在核对前不可用，明确确认后保存，正确保留周三第 3 至 4 节与奇数周 1–15，撤销后恢复原课程。应用更新实际联网显示当前为最新正式版本。图像及日志位于 `build/evidence/android-api26/`。
 - 预测式返回预览版本通过 Debug、设备测试包及 Release 构建、源码检查、127 项 JVM 测试和 8 项导航专项。API 35 全量回归 100 项中 99 项通过，1 项旧 WebView 用例按环境假设跳过。同版 Debug APK 在 API 28 通过 6 项教务专项，包含该跳过用例。Debug 和 Release Lint 均为 0 错误，分别有 80 和 79 条警告。优化版 APK 用本机 Debug 证书签名后已通过冷启动、首次引导和系统手势验收。签名、SHA-256 和测试日志位于 `build/evidence/android-ui/predictive-preview/`。
 - 包含桌面小组件独立配置的 Android 1.6.1（10601）通过本地 `:app:assembleRelease :app:lintRelease`，Lint 为 0 错误、80 警告。优化版未签名 APK 已重建，另用本机 Android Debug 证书签名副本验证安装、首次引导、进入日课表及强停后冷启动。API 35 模拟器上的 Debug 包和桌面组件数据仍独立。构建日志、签名、SHA-256 和冷启动截图位于 `build/evidence/android-main-apk/release-current/`。
 - 本地 `:app:assembleRelease :app:lintRelease` 通过，R8 混淆和资源压缩产出 `app/build/outputs/apk/release/app-release-unsigned.apk`。将副本用本机 Android Debug 证书签名后，仅安装到新建的 API 28 隔离模拟器验证首次引导、原生首页和冷重启后保留引导完成状态。正式发行签名配置在工作站缺失，正式包覆装验收待发行证书。构建日志、签名与 SHA-256 记录位于 `build/evidence/android-main-apk/release-verification/`。
