@@ -3,6 +3,7 @@ package com.dolphin.schedule.ui.importing
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dolphin.schedule.domain.*
+import java.time.LocalDate
 
 /** 教务、文件导入和撤销共用；明细只读，关闭不会确认或保存。 */
 @Composable
@@ -37,11 +39,25 @@ private enum class DifferenceFilter(val title: String) {
     ALL("全部"), TERM("学期"), TIMES("作息"), MODIFIED("修改"), ADDED("新增"), REMOVED("移除")
 }
 
+private enum class DifferenceView(val title: String) {
+    DETAILS("明细"), DAY("日课表"), WEEK("周课表")
+}
+
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable
 private fun ScheduleDifferenceSheet(before: Schedule,after: Schedule,difference: ScheduleDifference,onClose: ()->Unit) {
     val sheet=rememberModalBottomSheetState(skipPartiallyExpanded=true)
     var filter by rememberSaveable { mutableStateOf(DifferenceFilter.ALL) }
+    var view by rememberSaveable { mutableStateOf(DifferenceView.DETAILS) }
+    var selectedDate by rememberSaveable(after.term.startDate) { mutableStateOf(after.term.startDate) }
+    var datePicker by rememberSaveable { mutableStateOf(false) }
+    val comparisonDate=LocalDate.parse(selectedDate)
+    val byWeek=view==DifferenceView.WEEK
+    val comparisonDays=remember(comparisonDate,byWeek) { comparisonDates(comparisonDate,byWeek) }
+    val days=remember(before,after,comparisonDays,view) {
+        if(view==DifferenceView.DETAILS)emptyList()
+        else comparisonDays.map { ScheduleComparisonDay(it,coursesOn(before,it),coursesOn(after,it)) }
+    }
     val termChanged=difference.termChanged || difference.weeksChanged || difference.dateChanged
     val filters=buildList {
         add(DifferenceFilter.ALL)
@@ -53,17 +69,33 @@ private fun ScheduleDifferenceSheet(before: Schedule,after: Schedule,difference:
     }
     fun shows(section: DifferenceFilter)=section in filters && (filter==DifferenceFilter.ALL || filter==section)
     ModalBottomSheet(onDismissRequest=onClose,sheetState=sheet) {
+        val listState=key(view) { rememberLazyListState() }
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(.85f).testTag("schedule-difference-list"),
+            state=listState,
             contentPadding=PaddingValues(start=20.dp,end=20.dp,bottom=32.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 Text("变更明细",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
-                Text("确认前不会改动当前课表。不能唯一对应的课程按新增和移除列出。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(view==DifferenceView.DETAILS)Text("确认前不会改动当前课表。不能唯一对应的课程按新增和移除列出。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick=onClose) { Text("返回核对") }
-                if(filters.size>2)FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    DifferenceView.entries.forEach { option ->
+                        FilterChip(selected=view==option,onClick={view=option},label={Text(option.title)})
+                    }
+                }
+                if(view==DifferenceView.DETAILS && filters.size>2)FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     filters.forEach { option ->
                         FilterChip(selected=filter==option,onClick={filter=option},label={Text(option.title)})
                     }
                 }
+            }
+            if(view!=DifferenceView.DETAILS) {
+                item {
+                    ComparisonDateNavigation(comparisonDate,comparisonDays,byWeek,onPickDate={datePicker=true}) {
+                        selectedDate=it.toString()
+                    }
+                }
+                days.forEach { day -> scheduleDayComparison(day,before,after) }
+                return@LazyColumn
             }
             if(shows(DifferenceFilter.TERM))item {
                 DifferenceCard("学期信息") {
@@ -101,6 +133,10 @@ private fun ScheduleDifferenceSheet(before: Schedule,after: Schedule,difference:
             }
             if(filter==DifferenceFilter.ALL)item { Text("未变化 ${difference.unchangedCount} 项",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+    }
+    if(datePicker)ImportDatePicker(selectedDate,onDismiss={datePicker=false}) {
+        selectedDate=it
+        datePicker=false
     }
 }
 

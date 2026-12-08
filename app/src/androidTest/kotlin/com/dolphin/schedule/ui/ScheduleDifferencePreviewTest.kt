@@ -1,10 +1,13 @@
 package com.dolphin.schedule.ui
 
+import android.graphics.Bitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.common.DolphinTheme
 import com.dolphin.schedule.ui.importing.SchedulePreviewSummary
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -61,5 +64,55 @@ class ScheduleDifferencePreviewTest {
         detailsScroll("原来：20 周");detailsScroll("现在：21 周")
         detailsScroll("原来：第 1 节 08:00—08:45");detailsScroll("现在：第 1 节 08:05—08:45")
         detailsScroll("移除课程120")
+    }
+    @Test fun dayAndWeekCompareTheSameCalendarDatesIncludingTemporaryCourses() {
+        val old=before.copy(courses=listOf(course.copy(weeks=listOf(2),room="原教室")))
+        val moved=course.copy(weeks=listOf(1),room="新教室")
+        val temporary=course.copy(id="temp",name="临时补课",day=7,start=1,end=1,specificDate="2026-09-13",temporary=true)
+        val after=old.copy(
+            term=old.term.copy(startDate="2026-09-07"),
+            courses=listOf(moved,temporary),
+            periods=old.periods.mapIndexed { index,period -> if(index==0)period.copy(start="08:10") else period },
+        )
+        compose.setContent { DolphinTheme(Preferences(dynamicColor=false)) { SchedulePreviewSummary(old,after) } }
+        compose.onNodeWithText("查看变更明细").performClick()
+        compose.onNodeWithText("日课表").performClick()
+        compose.onNodeWithTag("schedule-comparison-date").assertTextEquals("2026-09-07")
+        val originalColumn=hasAnyAncestor(hasTestTag("comparison-before-2026-09-07-0"))
+        val updatedColumn=hasAnyAncestor(hasTestTag("comparison-after-2026-09-07-0"))
+        compose.onNode(hasText("原教室") and originalColumn).assertIsDisplayed()
+        compose.onNode(hasText("新教室") and updatedColumn).assertIsDisplayed()
+        compose.onNode(hasText(sectionDescription(course,old)) and originalColumn).assertIsDisplayed()
+        compose.onNode(hasText(sectionDescription(moved,after)) and updatedColumn).assertIsDisplayed()
+        saveComparisonScreen("schedule-day-comparison.png")
+        compose.onNodeWithContentDescription("下一日").performClick()
+        compose.onNodeWithTag("schedule-comparison-date").assertTextEquals("2026-09-08")
+        assertEquals(2,compose.onAllNodesWithText("当天无课").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("schedule-comparison-date").performClick()
+        compose.onNodeWithText("确认日期").assertIsDisplayed().performClick()
+        compose.onNodeWithText("周课表").performClick()
+        compose.onNodeWithTag("schedule-comparison-date").assertTextEquals("2026-09-07 至 2026-09-13")
+        detailsScroll("临时补课")
+        compose.onNode(hasText("临时补课") and hasAnyAncestor(hasTestTag("comparison-after-2026-09-13-0")))
+            .assertIsDisplayed()
+        saveComparisonScreen("schedule-week-comparison.png")
+        compose.onNodeWithTag("schedule-difference-list").performScrollToNode(hasContentDescription("下一周"))
+        compose.onNodeWithContentDescription("下一周").performClick()
+        compose.onNodeWithTag("schedule-comparison-date").assertTextEquals("2026-09-14 至 2026-09-20")
+        compose.onNodeWithText("临时补课").assertDoesNotExist()
+        detailsScroll("返回核对")
+        compose.onNodeWithText("返回核对").performClick()
+        compose.onNodeWithTag("schedule-difference-list").assertDoesNotExist()
+        assertEquals("原教室",old.courses.single().room)
+    }
+
+    private fun saveComparisonScreen(name: String) {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val screenshot=instrumentation.uiAutomation.takeScreenshot() ?: return
+        try {
+            File(instrumentation.targetContext.cacheDir,name).outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG,100,it) }
+        } finally {
+            screenshot.recycle()
+        }
     }
 }
