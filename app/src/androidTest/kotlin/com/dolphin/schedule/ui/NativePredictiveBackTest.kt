@@ -68,6 +68,8 @@ class NativePredictiveBackTest {
         val baseline=(repository.state.value as RepositoryState.Ready).snapshot.data
         val width=compose.onNodeWithTag("page-content").fetchSemanticsNode().boundsInRoot.width
         startGesture(.65f)
+        compose.onNodeWithTag("back-preview", useUnmergedTree=true).assertExists()
+        compose.onNodeWithText("深浅模式").assertDoesNotExist()
         val draggedWidth=compose.onNodeWithTag("page-content").fetchSemanticsNode().boundsInRoot.width
         assertTrue(draggedWidth<width)
         val image=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
@@ -84,12 +86,26 @@ class NativePredictiveBackTest {
         compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
         compose.waitForIdle()
         assertEquals(NativePage.SAFE_AREA,model.pages.last())
+        compose.onNodeWithTag("back-preview", useUnmergedTree=true).assertDoesNotExist()
         assertEquals(width,compose.onNodeWithTag("page-content").fetchSemanticsNode().boundsInRoot.width,1f)
         startGesture(.9f,BackEventCompat.EDGE_RIGHT)
         compose.runOnUiThread { dispatcher().onBackPressed() }
         compose.waitUntil(5_000) { model.pages.size==1 }
         assertEquals(NativePage.APPEARANCE,model.pages.last())
         assertEquals(baseline,(repository.state.value as RepositoryState.Ready).snapshot.data)
+    }
+
+    @Test fun backToTabPreviewsAndRestoresSavedSettingsScroll() {
+        compose.runOnUiThread { model.select(MainTab.SETTINGS) }
+        compose.onNodeWithText("外观").performScrollTo().performClick()
+        compose.onNodeWithText("深浅模式").assertIsDisplayed()
+        startGesture(.7f)
+        compose.onNodeWithTag("back-preview", useUnmergedTree=true).assertExists()
+        compose.onNodeWithText("系统日历").assertDoesNotExist()
+        compose.runOnUiThread { dispatcher().onBackPressed() }
+        compose.waitUntil(5_000) { model.pages.isEmpty() }
+        compose.onNodeWithTag("back-preview", useUnmergedTree=true).assertDoesNotExist()
+        compose.onNodeWithText("外观").assertIsDisplayed()
     }
     @Test fun dirtyCourseEditorKeepsItsDraftOnCancelledOrCompletedGesture() {
         val baseline=(repository.state.value as RepositoryState.Ready).snapshot.data
@@ -136,6 +152,7 @@ class NativePredictiveBackTest {
 
         compose.runOnUiThread { motionScale.scaleFactor=0f }
         assertEquals(width,page.fetchSemanticsNode().boundsInRoot.width,1f)
+        compose.onNodeWithTag("back-preview", useUnmergedTree=true).assertDoesNotExist()
         compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
         compose.runOnIdle { assertEquals(NativePage.SAFE_AREA,model.pages.last()) }
 

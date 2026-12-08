@@ -8,15 +8,23 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dolphin.schedule.data.RepositoryState
+import com.dolphin.schedule.domain.AppData
 import com.dolphin.schedule.domain.Preferences
 import com.dolphin.schedule.domain.homeCourse
 import com.dolphin.schedule.ui.appearance.SavedBackground
@@ -28,7 +36,7 @@ import com.dolphin.schedule.ui.common.dolphinInsets
 import com.dolphin.schedule.ui.common.observeDolphinPerformance
 import com.dolphin.schedule.ui.common.rememberNativePerformance
 import com.dolphin.schedule.ui.navigation.CapsuleNavigation
-import com.dolphin.schedule.ui.MainTab
+import com.dolphin.schedule.ui.navigation.PageLocation
 import com.dolphin.schedule.ui.navigation.rememberPageMotion
 import com.dolphin.schedule.ui.navigation.rememberPredictivePageBack
 import androidx.compose.ui.platform.testTag
@@ -69,7 +77,11 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             }
             val page=model.pages.lastOrNull()
             val performance=rememberNativePerformance(preferences.performance)
-            val pageMotion=rememberPageMotion(model.tab,page,model.pages.size,performance.reduced)
+            val location = PageLocation(model.tab, page, model.pages.size)
+            var previewCompletedAt by remember { mutableStateOf<PageLocation?>(null) }
+            val previewCompleted = previewCompletedAt == location
+            val pageMotion = rememberPageMotion(location, performance.reduced, previewCompleted)
+            SideEffect { if (previewCompleted) previewCompletedAt = null }
             val savedTabs=rememberSaveableStateHolder()
             val safeInsets=dolphinInsets(preferences)
             val safeBottom=with(LocalDensity.current) { safeInsets.getBottom(this).toDp() }
@@ -77,8 +89,20 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             val layoutEditing=page==null && model.tab==MainTab.GRID && model.layout.selectedId!=null
             val predictiveBack=rememberPredictivePageBack(
                 enabled=(page!=null || layoutEditing) && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
-                route=page ?: model.layout.selectedId,reduced=performance.reduced,
-            ) { if(layoutEditing)model.layout.requestExit() else model.back() }
+                route=if (page != null) location else model.layout.selectedId,
+                reduced=performance.reduced,
+                preview=page != null && model.canPreviewPageBack(page),
+            ) { completed ->
+                if (layoutEditing) {
+                    model.layout.requestExit()
+                } else {
+                    val depth = model.pages.size
+                    model.back()
+                    if (completed && model.pages.size < depth) {
+                        previewCompletedAt = PageLocation(model.tab, model.pages.lastOrNull(), model.pages.size)
+                    }
+                }
+            }
             BackHandler(enabled=model.showGuide) { model.finishGuide() }
             val performanceObserver=if(data?.background!=null && preferences.backgroundEnabled)Modifier.observeDolphinPerformance(performance) else Modifier
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(performanceObserver)) {
@@ -101,16 +125,38 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                         is RepositoryState.Ready -> {
                             val value=current.snapshot.data
                             val welcome=!value.onboarded || model.showGuide
-                            Column(Modifier.fillMaxSize().then(pageMotion).then(predictiveBack).testTag("page-content")) {
-                                if(!welcome && page==null && value.pendingAcademic!=null)com.dolphin.schedule.ui.importing.AcademicPendingBanner(model::openAcademicUpdate)
+                            if (!welcome && predictiveBack.previewVisible) {
+                                val previousPage = model.pages.getOrNull(model.pages.lastIndex - 1)
+                                Box(
+                                    Modifier.fillMaxSize()
+                                        .then(predictiveBack.destination)
+                                        .clearAndSetSemantics {
+                                            testTag = "back-preview"
+                                            hideFromAccessibility()
+                                        }
+                                        .pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        },
+                                ) {
+                                    Column(Modifier.fillMaxSize()) {
+                                        DestinationContent(previousPage, value, model, savedTabs, safeBottom, keyboard, performance.reduced, onAcademic, preview = true)
+                                    }
+                                    if (previousPage == null && !keyboard) {
+                                        CapsuleNavigation(
+                                            model.tab, {},
+                                            Modifier.align(Alignment.BottomCenter).padding(start=16.dp, end=16.dp, top=8.dp, bottom=8.dp).widthIn(max=320.dp).fillMaxWidth(),
+                                            reduced = true,
+                                        )
+                                    }
+                                }
+                            }
+                            Column(Modifier.fillMaxSize().then(pageMotion).then(predictiveBack.foreground).testTag("page-content")) {
                                 if(welcome)NativeWelcomeScreen(model.busy,{model.finishGuide("import")},{model.finishGuide("manual")},{model.finishGuide()})
-                                else if(page!=null) NativeSettingsPage(page,value,model,onAcademic,performance.reduced)
-                                else savedTabs.SaveableStateProvider(model.tab) { when(model.tab) {
-                                    MainTab.LIST -> NativeDayScreen(value,model,72.dp+safeBottom)
-                                    MainTab.GRID -> NativeWeekScreen(value,model,72.dp+safeBottom,reducedMotion=performance.reduced)
-                                    MainTab.SEARCH -> NativeSearchScreen(value,model,if(keyboard)0.dp else 72.dp+safeBottom)
-                                    MainTab.SETTINGS -> NativeSettingsScreen(value,model,72.dp+safeBottom)
-                                } }
+                                else DestinationContent(page, value, model, savedTabs, safeBottom, keyboard, performance.reduced, onAcademic)
                             }
                             if(!welcome && page==null && !keyboard && !model.books.open)Crossfade(
                                 targetState=layoutEditing,
@@ -151,6 +197,36 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                 confirmButton={TextButton(enabled=!model.busy,onClick={model.collision=null;model.saveCourse(collision.course,true)}) { Text("仍然保存") }},
                 dismissButton={TextButton(onClick={model.collision=null}) { Text("继续编辑") }},
             ) }
+        }
+    }
+}
+
+@Composable
+private fun DestinationContent(
+    page: NativePage?,
+    data: AppData,
+    model: DolphinViewModel,
+    savedTabs: SaveableStateHolder,
+    safeBottom: Dp,
+    keyboard: Boolean,
+    reduced: Boolean,
+    onAcademic: (Boolean) -> Unit,
+    preview: Boolean = false,
+) {
+    if (page != null) {
+        NativeSettingsPage(page, data, model, onAcademic, reduced, preview)
+        return
+    }
+    if (data.pendingAcademic != null) {
+        com.dolphin.schedule.ui.importing.AcademicPendingBanner(model::openAcademicUpdate)
+    }
+    val clearance = 72.dp + safeBottom
+    savedTabs.SaveableStateProvider(model.tab) {
+        when (model.tab) {
+            MainTab.LIST -> NativeDayScreen(data, model, clearance)
+            MainTab.GRID -> NativeWeekScreen(data, model, clearance, reducedMotion = reduced)
+            MainTab.SEARCH -> NativeSearchScreen(data, model, if (keyboard) 0.dp else clearance)
+            MainTab.SETTINGS -> NativeSettingsScreen(data, model, clearance)
         }
     }
 }

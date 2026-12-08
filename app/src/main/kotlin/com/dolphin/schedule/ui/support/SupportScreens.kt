@@ -47,9 +47,9 @@ fun NativeWelcomeScreen(busy: Boolean,onImport: ()->Unit,onManual: ()->Unit,onCo
 }
 
 @Composable
-fun NativeUpdateScreen(controller: SupportController,onMessage: (String)->Unit={}) {
+fun NativeUpdateScreen(controller: SupportController,onMessage: (String)->Unit={},checkOnEntry: Boolean=true) {
     val context=LocalContext.current
-    LaunchedEffect(controller) { controller.ensureChecked() }
+    if (checkOnEntry) LaunchedEffect(controller) { controller.ensureChecked() }
     LazyColumn(Modifier.fillMaxSize().testTag("native-updates"),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         item { SupportCard {
             Text("Dolphin Schedule",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)

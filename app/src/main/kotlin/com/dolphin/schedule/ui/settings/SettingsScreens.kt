@@ -73,7 +73,7 @@ private fun SettingsGroup(title: String,pages: List<NativePage>,model: DolphinVi
 }
 
 @Composable
-fun NativeSettingsPage(page: NativePage,data: AppData,model: DolphinViewModel,onAcademic: (Boolean)->Unit={},reducedBackground: Boolean=false) {
+fun NativeSettingsPage(page: NativePage,data: AppData,model: DolphinViewModel,onAcademic: (Boolean)->Unit={},reducedBackground: Boolean=false,preview: Boolean=false) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) { TextButton(onClick={model.back()}) { Text("‹ 返回") };Text(page.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold) }
         when(page) {
@@ -100,7 +100,7 @@ fun NativeSettingsPage(page: NativePage,data: AppData,model: DolphinViewModel,on
             NativePage.NOTIFICATIONS -> NativeNotificationSettings(data,model)
             NativePage.DATA -> BackupSettings(data,model)
             NativePage.CALENDAR -> SystemCalendarScreen(data.schedule)
-            NativePage.UPDATES -> NativeUpdateScreen(model.support,model::message)
+            NativePage.UPDATES -> NativeUpdateScreen(model.support,model::message,checkOnEntry=!preview)
             NativePage.ABOUT -> NativeAboutScreen(model::openGuide,{model.open(NativePage.UPDATES)},model::message)
         }
     }

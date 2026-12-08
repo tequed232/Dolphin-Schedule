@@ -104,7 +104,7 @@ fun NativeBookEditor(controller: BookController,settings: Preferences=Preference
     Dialog(onDismissRequest=controller::requestClose,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnBackPress=false)) {
         SystemBarAppearance()
         val predictiveBack=rememberPredictivePageBack(enabled=true,route=controller) { controller.requestClose() }
-        Scaffold(modifier=Modifier.fillMaxSize().imePadding().then(predictiveBack),containerColor=MaterialTheme.colorScheme.background,contentWindowInsets=insets,topBar={
+        Scaffold(modifier=Modifier.fillMaxSize().imePadding().then(predictiveBack.foreground),containerColor=MaterialTheme.colorScheme.background,contentWindowInsets=insets,topBar={
             Row(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick=controller::requestClose,enabled=!controller.busy) { Text("取消") }
                 Text(if(d?.original!=null)"编辑教材" else "标记教材",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)

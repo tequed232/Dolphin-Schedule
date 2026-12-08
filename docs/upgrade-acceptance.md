@@ -12,7 +12,8 @@ Android Debug 主包与设备测试包构建、Node 检查、Lint 和 119 个 JV
 - 回归用例在键盘收起且放弃草稿确认框取得窗口焦点后才发送系统返回键，预测式返回专项连续三轮通过。行程「我到了」回归等待通知和两条行程状态记录均已移除，再确认异步清理完成。
 - 预测式返回测试驱动系统分发器进度，检查手势反向时页面随进度恢复、取消保留当前页、提交只退一层，以及系统返回只关闭放弃草稿确认并保留编辑内容。将动画时长缩放在手势中改为 0 时，验证图层立即恢复到原尺寸，后续取消与提交仍有效。API 35 完整回归报告 88 项、零失败，含 1 项旧 WebView 环境假设未满足。随后补强的 3 项返回专项复测均通过，日志和截图位于 `build/evidence/android-ui/motion-scale/`。
 - 使用 API 28 的系统 Back 按键从「关于」回到设置，并核对页面与滚动位置。
-- 在 API 35 手势导航模拟器安装本地签名的当前 Release 测试包，通过系统输入分发注入左侧边缘触摸。滑动中可见系统返回箭头和「外观」页缩放。反向滑回从原边缘松手会恢复「外观」，继续滑动后松手只返回一层到「设置」。在添加课程页填入合成名称后，边缘滑动会打开「放弃这次修改？」。对话框上的第二次边缘滑动只关闭对话框，课程名仍在编辑框中。系统手势启用状态、录屏、截图和已安装包 SHA-256 位于 `build/evidence/android-ui/system-edge-release/`。这次录屏在手势进度阶段仅显示当前页的图层变换，上一页预览仍待实现。真机触觉和高刷帧耗时仍待测量。
+- 在 API 35 手势导航模拟器安装本地签名的 Release 测试包，通过系统输入分发注入左侧边缘触摸。滑动中可见系统返回箭头和「外观」页缩放。反向滑回从原边缘松手会恢复「外观」，继续滑动后松手只返回一层到「设置」。在添加课程页填入合成名称后，边缘滑动会打开「放弃这次修改？」。对话框上的第二次边缘滑动只关闭对话框，课程名仍在编辑框中。加入上一页预览前的录屏、截图和已安装包 SHA-256 位于 `build/evidence/android-ui/system-edge-release/`。
+- 页面返回手势增加上一页预览，系统进度共同驱动两层的位移、缩放和透明度。预览不接收触摸和无障碍操作。关闭动效时直接返回，有导入草稿时继续使用原确认流程。API 35 使用当前 Release 复测「外观」返回「设置」和「屏幕安全区」返回「外观」，录屏和截图显示上一页在松手前出现。反向滑回恢复原页，提交只返回一层。API 28 通过同版 Debug 验证系统 Back 按键返回设置。证据位于 `build/evidence/android-ui/predictive-preview/`。
 - 长按列表课程后在当前课表内打开编辑面板。修改后取消并确认放弃，校验选中日期与原课程保持。另运行平铺拖动、滑杆、冲突和取消相关的设备测试。
 - 平铺编辑工具栏提供取消、删除、编辑字段和完成。拖动及上下滑杆松手后保留草稿，点完成才写入课程。临时课程可在空白节次原地创建、拖动、调节节次和填字段。删除未提交草稿直接丢弃，删除已保存课程先确认。提交时再次检查课程、作息及冲突。
 - 平铺课程进入编辑时，卡片在 220 ms 内抬升并过渡圆角，上下滑杆随之渐入。绘制动画保留原始吸附坐标和 48 dp 触控区。API 35 的 13 项平铺专项通过，其中逐帧采集滑杆像素并核对触控边界和保存前的数据。日志位于 `build/evidence/android-ui/grid-motion/`。
@@ -72,6 +73,7 @@ Android Debug 主包与设备测试包构建、Node 检查、Lint 和 119 个 JV
 
 ## 产物和真机检查
 
+- 预测式返回预览版本通过 Debug、设备测试包及 Release 构建、源码检查、127 项 JVM 测试和 8 项导航专项。API 35 全量回归 100 项中 99 项通过，1 项旧 WebView 用例按环境假设跳过。同版 Debug APK 在 API 28 通过 6 项教务专项，包含该跳过用例。Debug 和 Release Lint 均为 0 错误，分别有 80 和 79 条警告。优化版 APK 用本机 Debug 证书签名后已通过冷启动、首次引导和系统手势验收。签名、SHA-256 和测试日志位于 `build/evidence/android-ui/predictive-preview/`。
 - 包含桌面小组件独立配置的 Android 1.6.1（10601）通过本地 `:app:assembleRelease :app:lintRelease`，Lint 为 0 错误、80 警告。优化版未签名 APK 已重建，另用本机 Android Debug 证书签名副本验证安装、首次引导、进入日课表及强停后冷启动。API 35 模拟器上的 Debug 包和桌面组件数据仍独立。构建日志、签名、SHA-256 和冷启动截图位于 `build/evidence/android-main-apk/release-current/`。
 - 本地 `:app:assembleRelease :app:lintRelease` 通过，R8 混淆和资源压缩产出 `app/build/outputs/apk/release/app-release-unsigned.apk`。将副本用本机 Android Debug 证书签名后，仅安装到新建的 API 28 隔离模拟器验证首次引导、原生首页和冷重启后保留引导完成状态。正式发行签名配置在工作站缺失，正式包覆装验收待发行证书。构建日志、签名与 SHA-256 记录位于 `build/evidence/android-main-apk/release-verification/`。
 - Debug 主包位于 `app/build/outputs/apk/debug/app-debug.apk`，设备测试包位于 `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`。截图和本地运行日志位于 `build/evidence/android-ui/`。GitHub Actions 将本次提交的包与验证材料作为工作流产物归档。

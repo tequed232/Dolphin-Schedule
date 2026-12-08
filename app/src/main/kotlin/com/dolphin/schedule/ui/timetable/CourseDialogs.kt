@@ -90,7 +90,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
     val editor: @Composable (Modifier) -> Unit = { modifier ->
         val predictiveBack=rememberPredictivePageBack(enabled=true,route=plan.seed.id) { close() }
         Scaffold(
-            modifier=modifier.then(predictiveBack),containerColor=MaterialTheme.colorScheme.background,
+            modifier=modifier.then(predictiveBack.foreground),containerColor=MaterialTheme.colorScheme.background,
             contentWindowInsets=if(plan.inline)WindowInsets(0,0,0,0) else insets,
             topBar={Row(Modifier.windowInsetsPadding(if(plan.inline)WindowInsets(0,0,0,0) else insets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick={close()},enabled=!model.busy) { Text("取消") }

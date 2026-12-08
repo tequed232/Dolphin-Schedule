@@ -181,6 +181,12 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
         if(tab==MainTab.LIST || tab==MainTab.GRID)modeUpdates.trySend(tab.name.lowercase(java.util.Locale.ROOT))
     }
     fun open(page: NativePage) { layout.exit();if(pages.lastOrNull()!=page){pages+=page;savePages()} }
+    fun canPreviewPageBack(page: NativePage): Boolean = !busy && !academicBusy && when (page) {
+        NativePage.BACKGROUND -> !background.busy && background.previewBlur == null
+        NativePage.FILE_IMPORT -> !files.dirty
+        NativePage.IMPORT -> academicDraft == null
+        else -> true
+    }
     fun back(): Boolean {
         if(pages.isEmpty())return false
         if(pages.last()==NativePage.BACKGROUND) {
