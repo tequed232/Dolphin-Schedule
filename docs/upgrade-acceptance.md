@@ -49,6 +49,7 @@ Android Debug 主包与设备测试包构建、Node 检查、Lint 和 119 个 JV
 - API 35 使用系统 AppWidgetHost 绑定三种组件和两份日视图，验证独立切换日期、数据库提交后刷新、打开课程详情、失效链接回退及移除后清理状态。实测截图与日志在 `build/evidence/android-ui/desktop-widgets/`。厂商桌面的添加、缩放和跨重启实机验收仍待执行。
 - 127 项 JVM 测试及小组件专项通过。API 35 全量回归 99 项中 98 项通过，1 项旧 WebView 用例跳过。Android Lint、源码检查、Debug APK 签名和冷启动通过。
 - 独立配置版本在系统 AppWidgetHost 上验证两个日视图使用不同主题和教室显示选项、周视图隐藏周末、宿主重建后恢复日期与显示选项，以及删除时清除所有实例配置。127 项 JVM 测试和小组件专项通过，API 35 全量回归为 98 项通过、1 项旧 WebView 用例跳过。日志位于 `build/evidence/android-ui/widget-configuration/`。
+- 同一 Debug APK 在 API 35 模拟器的 Pixel Launcher 中验证实际添加和缩放。小组件选择器列出三种尺寸，实际添加日课表并改为浅色、隐藏教室、切到次日。结束应用后台进程后，点击桌面刷新启动了新进程，继续显示次日。设备重启已通过 boot ID 验证，等待 Launcher 完成加载后，日课表自动恢复，设置文件与重启前一致。回到今天仍隐藏教室，拖动缩放把小组件高度由 588 px 调整到 903 px。截图和记录位于 `build/evidence/android-ui/launcher-restart/`，其他厂商真机仍待验收。
 
 ## 系统日历
 
