@@ -71,6 +71,8 @@ class NativeFileImportTest {
         compose.waitUntil(10_000) { !model.files.saving && data().schedule.courses.singleOrNull()?.name=="原生导入课" }
         assertEquals(baseline.books,data().books);assertEquals((1..16).filter { it%2==1 },data().schedule.courses.single().weeks)
         assertEquals(baseline.schedule,data().fileImport?.before)
+        compose.onNodeWithText("系统日历").assertIsDisplayed().performClick()
+        compose.onNodeWithText("选择目标日历").assertIsDisplayed()
         val imported=(repository.state.value as RepositoryState.Ready).snapshot
         compose.runOnUiThread { model.open(NativePage.FILE_IMPORT) }
         load("课程.csv",csv)
@@ -106,7 +108,7 @@ class NativeFileImportTest {
         compose.runOnUiThread { model.files.repreview() };waitForRead()
         assertEquals(1,model.files.index);assertEquals(mapping,model.files.appliedMapping);assertEquals(changed.schedule,model.files.baseline);assertFalse(model.files.acknowledged)
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-        val fresh=FileImportController(context,repository,scope,SavedStateHandle(mapOf("fileDraft" to model.files.id)),{},{},{})
+        val fresh=FileImportController(context,repository,scope,SavedStateHandle(mapOf("fileDraft" to model.files.id)),{_,_->},{})
         try { compose.waitUntil(20_000) { !fresh.busy };assertNull(fresh.error);assertEquals(1,fresh.index);assertEquals(mapping,fresh.appliedMapping);assertEquals(changed.schedule,fresh.baseline);assertEquals(model.files.preview!!.schedule.courses.map { it.name },fresh.preview!!.schedule.courses.map { it.name });assertFalse(fresh.acknowledged) } finally { scope.cancel() }
         compose.runOnUiThread { model.files.showPreview() }
         compose.onNodeWithText("Excel · 合并网格").assertIsDisplayed()

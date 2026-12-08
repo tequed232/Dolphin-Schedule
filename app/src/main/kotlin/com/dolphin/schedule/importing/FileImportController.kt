@@ -22,7 +22,7 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 private data class FileDraft(val id: String,val name: String,val format: ImportFormat?=null,val sheet: Int=0,val mapping: SheetMapping?=null,val base: Schedule?=null,val date: String?=null)
-class FileImportController(private val context: Context,private val repository: NativeRepository,private val scope: CoroutineScope,private val saved: SavedStateHandle,private val onSaved: ()->Unit,private val onLeave: ()->Unit,private val message: (String)->Unit) {
+class FileImportController(private val context: Context,private val repository: NativeRepository,private val scope: CoroutineScope,private val saved: SavedStateHandle,private val onSaved: (String,Boolean)->Unit,private val onLeave: ()->Unit) {
     private val folder=File(context.filesDir,"file-import-drafts")
     private var draft by mutableStateOf<FileDraft?>(null)
     val name get()=draft?.name.orEmpty()
@@ -145,12 +145,11 @@ class FileImportController(private val context: Context,private val repository: 
                     )
                 }
                 clear()
-                message(when {
+                onSaved(when {
                     !changed -> "课表没有变化"
                     candidate.onlyConfiguration -> "作息已更新，课程保留"
                     else -> "课表已导入"
-                })
-                onSaved()
+                },changed)
             }
             catch(cancelled: CancellationException) { throw cancelled }
             catch(failure: Exception) { error=failure.message ?: "保存未完成，导入内容仍保留" }

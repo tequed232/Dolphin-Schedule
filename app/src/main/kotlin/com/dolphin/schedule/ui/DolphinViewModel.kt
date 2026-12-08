@@ -50,13 +50,14 @@ enum class NativePage(val title: String) {
 }
 data class EditPlan(val original: Course?,val baseline: Schedule,val seed: Course,val inline: Boolean=false,val layoutFields: Boolean=false)
 class CourseCollision(val course: Course,val collisions: List<Course>): IllegalArgumentException("课程时间冲突")
+internal data class AppNotice(val text: String,val calendarAction: Boolean=false)
 
 class DolphinViewModel(application: Application,private val saved: SavedStateHandle): AndroidViewModel(application) {
     val repository=NativeRepository.get(application)
     val state=repository.state
-    private val mutableMessages=MutableSharedFlow<String>(extraBufferCapacity=8)
+    private val mutableMessages=MutableSharedFlow<AppNotice>(extraBufferCapacity=8)
     private val modeUpdates=Channel<String>(Channel.CONFLATED)
-    val messages=mutableMessages.asSharedFlow()
+    internal val messages=mutableMessages.asSharedFlow()
     var selectedDate by mutableStateOf(saved.get<String>("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now());private set
     var tab by mutableStateOf(saved.get<String>("tab")?.let { runCatching { MainTab.valueOf(it) }.getOrNull() } ?: MainTab.LIST);private set
     val pages=mutableStateListOf<NativePage>()
@@ -101,10 +102,11 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
         notifications.navigate(course)
     }
     fun editBook(data: AppData,course: Course) { detailId=null;books.start(data,course=course,returnToCourse=true) }
-    val files=FileImportController(application,repository,viewModelScope,saved,onSaved={
+    val files=FileImportController(application,repository,viewModelScope,saved,onSaved={ text,changed ->
         pages.clear();savePages();val value=(repository.state.value as RepositoryState.Ready).snapshot.data
         selectDate(firstMonday(value.schedule.term.startDate));select(if(value.settings.timetableMode=="grid")MainTab.GRID else MainTab.LIST)
-    },onLeave={back()},message=::message)
+        mutableMessages.tryEmit(AppNotice(text,calendarAction=changed))
+    },onLeave={back()})
 
     init {
         saved.get<ArrayList<String>>("pages")?.mapNotNull { runCatching { NativePage.valueOf(it) }.getOrNull() }?.let(pages::addAll)
@@ -306,10 +308,11 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     fun applyAcademicImport() {
         val draft=academicDraft ?: return;val preview=academicPreview ?: return
         if(!academicAcknowledged || academicBusy)return
-        change("课表已导入",expected=draft.baseline,after={
+        change(expected=draft.baseline,after={
             clearAcademicDraft();pages.clear();savePages();selectDate(firstMonday(preview.term.startDate))
             val preferences=(repository.state.value as RepositoryState.Ready).snapshot.data.settings
             select(if(preferences.timetableMode=="grid")MainTab.GRID else MainTab.LIST)
+            mutableMessages.tryEmit(AppNotice("课表已导入",calendarAction=true))
         }) {
             require(it.pendingAcademic?.id==draft.id) { "待确认更新已变化，请重新打开核对" }
             val merged=academicMerge(it.schedule,AcademicImporter.convert(draft.snapshot,it.schedule,draft.confirmedDate),academicKeepManual)
@@ -385,5 +388,5 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
             finally { busy=false }
         }
     }
-    fun message(text: String) { mutableMessages.tryEmit(text) }
+    fun message(text: String) { mutableMessages.tryEmit(AppNotice(text)) }
 }

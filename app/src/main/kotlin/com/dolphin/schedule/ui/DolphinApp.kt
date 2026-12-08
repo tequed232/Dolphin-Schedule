@@ -60,7 +60,13 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
         DolphinTheme(preferences) {
             SystemBarAppearance()
             val snack=remember { SnackbarHostState() }
-            LaunchedEffect(model) { model.messages.collect { snack.showSnackbar(it) } }
+            LaunchedEffect(model) {
+                model.messages.collect { notice ->
+                    val action=if(notice.calendarAction)"系统日历" else null
+                    if(snack.showSnackbar(notice.text,actionLabel=action,duration=SnackbarDuration.Short)==SnackbarResult.ActionPerformed)
+                        model.open(NativePage.CALENDAR)
+                }
+            }
             val page=model.pages.lastOrNull()
             val performance=rememberNativePerformance(preferences.performance)
             val pageMotion=rememberPageMotion(model.tab,page,model.pages.size,performance.reduced)

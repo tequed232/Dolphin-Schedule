@@ -23,6 +23,7 @@ import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 
@@ -79,6 +80,40 @@ class CalendarEventLedgerTest {
                 assertEquals(2,cursor.count)
                 val packages=buildList { while(cursor.moveToNext()) { assertEquals(event.title,cursor.getString(1));add(cursor.getString(0)) } }
                 assertEquals(setOf(null,context.packageName),packages.toSet())
+            }
+            val eventId=ledger.history(target).single().row.id
+            val moved=course.copy(day=2,room="B202")
+            val movedSchedule=schedule.copy(courses=listOf(moved))
+            val replacement=planCalendarImport(movedSchedule,CalendarScope.TERM,LocalDate.now(),event.zone).occurrences.single()
+            runBlocking { repository.update { it.copy(schedule=movedSchedule) } }
+            compose.onNodeWithText("更新已导入课程").performScrollTo().performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("预览日历更新").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("确认更新").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("已处理 1 个事件。").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(eventId,ledger.history(target).single().row.id)
+            assertEquals(replacement.startMillis,ledger.history(target).single().row.startMillis)
+            assertEquals(CalendarImportResult(0,1),ledger.insertMissing(target,listOf(replacement)))
+            val cancelled=ledger.previewUpdates(target,emptyList(),movedSchedule.copy(courses=emptyList()))
+            assertEquals(eventId,cancelled.changes.single().original.id)
+            assertEquals(null,cancelled.changes.single().replacement)
+
+            val clean=event.copy(courseId="keep-test",title="可删除课程")
+            assertEquals(CalendarImportResult(1,0),ledger.insertMissing(target,listOf(clean)))
+            val deletion=ledger.previewDeletion(target,courseId=course.id)
+            assertEquals(eventId,deletion.changes.single().original.id)
+            resolver.update(ContentUris.withAppendedId(Events.CONTENT_URI,eventId),ContentValues().apply {
+                put(Events.TITLE,"用户手动修改")
+            },null,null)
+            assertThrows(IllegalArgumentException::class.java) { ledger.applyChanges(target,deletion.changes) }
+            val reviewed=ledger.previewDeletion(target)
+            assertEquals(eventId,reviewed.conflicts.single().id)
+            assertEquals(clean.title,reviewed.changes.single().original.title)
+            assertEquals(1,ledger.applyChanges(target,reviewed.changes))
+            assertEquals("用户手动修改",ledger.history(target).single().row.title)
+            resolver.query(Events.CONTENT_URI,arrayOf(Events.TITLE),
+                "${Events.CALENDAR_ID}=? AND ${Events.DELETED}=0",arrayOf(id.toString()),null)?.use { cursor ->
+                val titles=buildSet { while(cursor.moveToNext())add(cursor.getString(0)) }
+                assertEquals(setOf(event.title,"用户手动修改"),titles)
             }
         } finally {
             resolver.delete(adapter,"${Calendars._ID}=?",arrayOf(id.toString()))

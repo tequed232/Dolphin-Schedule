@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class CalendarMaintenance(val preview: CalendarChangePreview,val baseline: Schedule?=null)
+
 @Composable
 internal fun SystemCalendarScreen(schedule: Schedule) {
     val context=LocalContext.current
@@ -35,6 +37,8 @@ internal fun SystemCalendarScreen(schedule: Schedule) {
     var choosingCalendar by remember { mutableStateOf(false) }
     var choosingCourse by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Pair<Schedule,CalendarImportPlan>?>(null) }
+    var maintenance by remember { mutableStateOf<CalendarMaintenance?>(null) }
+    var history by remember { mutableStateOf<List<CalendarEventHistory>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     val permissions=arrayOf(Manifest.permission.READ_CALENDAR,Manifest.permission.WRITE_CALENDAR)
@@ -64,6 +68,23 @@ internal fun SystemCalendarScreen(schedule: Schedule) {
         val plan=withContext(Dispatchers.Default) { planCalendarImport(baseline,kind,LocalDate.now(),ZoneId.systemDefault(),courseId) }
         preview=baseline to plan
     }
+    fun prepareUpdate(target: CalendarTarget)=perform("无法核对已导入的事件") {
+        val baseline=latestSchedule
+        val changes=withContext(Dispatchers.IO) {
+            val desired=planCalendarImport(baseline,CalendarScope.TERM,LocalDate.now(),ZoneId.systemDefault())
+            ledger.previewUpdates(target,desired.occurrences,baseline)
+        }
+        maintenance=CalendarMaintenance(changes,baseline)
+    }
+    fun prepareDelete(target: CalendarTarget,event: CalendarEventHistory?=null)=perform("无法核对要删除的事件") {
+        history=null
+        val changes=withContext(Dispatchers.IO) {
+            ledger.previewDeletion(target,courseId=event?.courseId,eventId=event?.takeIf { it.courseId==null }?.row?.id)
+        }
+        maintenance=CalendarMaintenance(changes)
+    }
+    val dateTime=DateTimeFormatter.ofPattern("M月d日 HH:mm").withZone(ZoneId.systemDefault())
+    fun whenStarts(value: Long?)=value?.let { dateTime.format(Instant.ofEpochMilli(it)) }.orEmpty()
 
     SettingsContent {
         Text("将课程按日期导入系统日历。",style=MaterialTheme.typography.bodyMedium)
@@ -76,6 +97,16 @@ internal fun SystemCalendarScreen(schedule: Schedule) {
             OutlinedButton(enabled=selected!=null && !busy && schedule.courses.isNotEmpty(),onClick={
                 if(kind==CalendarScope.COURSE)choosingCourse=true else prepare(kind)
             },modifier=Modifier.fillMaxWidth()) { Text(kind.title) }
+        }
+        selected?.let { target ->
+            HorizontalDivider()
+            OutlinedButton(enabled=!busy,onClick={prepareUpdate(target)},modifier=Modifier.fillMaxWidth()) { Text("更新已导入课程") }
+            OutlinedButton(enabled=!busy,onClick={perform("无法读取日历记录") {
+                history=withContext(Dispatchers.IO) { ledger.history(target) }
+            }},modifier=Modifier.fillMaxWidth()) { Text("查看同步记录") }
+            TextButton(enabled=!busy,onClick={prepareDelete(target)},modifier=Modifier.fillMaxWidth()) {
+                Text("删除此日历的全部 Dolphin 事件",color=MaterialTheme.colorScheme.error)
+            }
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         status?.let { Text(it,style=MaterialTheme.typography.bodyMedium) }
@@ -99,6 +130,59 @@ internal fun SystemCalendarScreen(schedule: Schedule) {
         } },confirmButton={TextButton(onClick={choosingCourse=false}) { Text("取消") }},
     )
     val target=selected
+    history?.let { entries ->
+        val calendar=requireNotNull(target)
+        AlertDialog(
+            onDismissRequest={history=null},title={Text("同步记录")},
+            text={ LazyColumn(Modifier.heightIn(max=360.dp)) {
+                item { Text(calendar.name) }
+                if(entries.isEmpty())item { Text("此日历没有 Dolphin 事件。") }
+                items(entries,key={it.row.id}) { entry ->
+                    ListItem(headlineContent={Text(entry.row.title)},
+                        supportingContent={ Text(listOf(whenStarts(entry.row.startMillis),if(entry.verified)"已核对" else "内容或身份有变化").joinToString(" · ")) },
+                        trailingContent={ if(entry.verified)TextButton(onClick={prepareDelete(calendar,entry)}) {
+                            Text(if(entry.courseId==null)"删除事件" else "删除课程事件")
+                        } },
+                    )
+                }
+            } },confirmButton={TextButton(onClick={history=null}) { Text("关闭") }},
+        )
+    }
+    maintenance?.let { request ->
+        val calendar=requireNotNull(target)
+        val updating=request.baseline!=null
+        val plan=request.preview
+        val action=if(updating)"更新" else "删除"
+        AlertDialog(
+            onDismissRequest={maintenance=null},title={Text("预览日历$action")},
+            text={ LazyColumn(Modifier.heightIn(max=360.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                item {
+                    val deleted=plan.changes.count { it.replacement==null }
+                    val updated=plan.changes.size-deleted
+                    Text(if(updating)"${calendar.name} · 更新 $updated 个，删除 $deleted 个" else "${calendar.name} · 删除 $deleted 个事件")
+                }
+                if(plan.conflicts.isNotEmpty())item {
+                    Text("保留 ${plan.conflicts.size} 个有外部修改或无法核对的事件。",color=MaterialTheme.colorScheme.error)
+                }
+                items(plan.changes,key={it.original.id}) { change ->
+                    val next=change.replacement
+                    Text("${whenStarts(change.original.startMillis)} · ${change.original.title}")
+                    if(next!=null)Text("更新后 ${whenStarts(next.startMillis)} · ${next.title}${next.location.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()}")
+                    else if(updating)Text("课程已移除 · 删除事件")
+                }
+                items(plan.conflicts,key={it.id}) { conflict -> Text("保留 ${whenStarts(conflict.startMillis)} · ${conflict.title}") }
+            } },
+            confirmButton={TextButton(enabled=plan.changes.isNotEmpty(),onClick={
+                maintenance=null
+                if(updating && latestSchedule!=request.baseline)status="课表已变化，请重新生成预览。"
+                else perform("操作未完成，请重新核对同步记录") {
+                    val count=withContext(Dispatchers.IO) { ledger.applyChanges(calendar,plan.changes) }
+                    status=if(updating)"已处理 $count 个事件。" else "已删除 $count 个事件。"
+                }
+            }) { Text("确认$action") }},
+            dismissButton={TextButton(onClick={maintenance=null}) { Text("取消") }},
+        )
+    }
     preview?.takeIf { target!=null }?.let { (baseline,plan) ->
         val calendar=requireNotNull(target)
         val formatter=DateTimeFormatter.ofPattern("M月d日 HH:mm")
