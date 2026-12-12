@@ -15,11 +15,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -179,14 +182,18 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
         if(discard)AlertDialog(onDismissRequest={discard=false},title={Text("放弃这次修改？")},text={Text("尚未保存的内容会被丢弃。")},confirmButton={TextButton(onClick={discard=false;model.cancelEdit()}) { Text("放弃修改") }},dismissButton={TextButton(onClick={discard=false}) { Text("继续编辑") }})
     }
     if(plan.inline) {
+        var panelHeight by remember { mutableIntStateOf(0) }
         val entrance=remember { Animatable(0f) }
         LaunchedEffect(entrance) { entrance.animateTo(1f,tween(DolphinMotion.SHEET,easing=DolphinMotion.enter)) }
+        val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Box(Modifier.fillMaxSize().imePadding().testTag("inline-course-editor")) {
             Box(Modifier.matchParentSize().graphicsLayer { alpha=entrance.value }.background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
             Surface(
-                modifier=Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom)).fillMaxWidth().fillMaxHeight(.83f).graphicsLayer {
-                    translationY=size.height*(1f-entrance.value)
-                },
+                modifier=Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))
+                    .fillMaxWidth().fillMaxHeight(if (imeVisible) 1f else .83f).testTag("inline-course-panel")
+                    .onSizeChanged { panelHeight = it.height }
+                    .offset { IntOffset(0, if (imeVisible) 0 else (panelHeight * (1f - entrance.value)).toInt()) },
+
                 shape=MaterialTheme.shapes.extraLarge.copy(bottomStart=CornerSize(0.dp),bottomEnd=CornerSize(0.dp)),
                 shadowElevation=8.dp,
             ) { editor(Modifier.fillMaxSize()) }

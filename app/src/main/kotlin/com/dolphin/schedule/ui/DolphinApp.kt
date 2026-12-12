@@ -182,7 +182,14 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                             model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let {
                                 key(id) { CourseDetails(it,value,model,performance.reduced) }
                             } }
-                            model.edit?.let { plan -> key(plan.seed.id) { CourseEditor(plan,value,model) } }
+                            model.edit?.let { plan ->
+                                key(plan.seed.id) {
+                                    // The activity content already stops above the IME when it is visible.
+                                    if (plan.inline) Box(Modifier.fillMaxSize().consumeWindowInsets(insets)) {
+                                        CourseEditor(plan,value,model)
+                                    } else CourseEditor(plan,value,model)
+                                }
+                            }
                             model.periodEdit?.let { plan -> key(plan.index) { PeriodEditor(plan,model) } }
                             if(model.books.open)NativeBookEditor(model.books,value.settings)
                         }

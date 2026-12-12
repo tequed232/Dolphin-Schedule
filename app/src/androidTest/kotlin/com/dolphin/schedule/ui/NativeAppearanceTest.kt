@@ -259,6 +259,35 @@ class NativeAppearanceTest {
         compose.onNodeWithText("取消").performClick();compose.onNodeWithText("放弃修改").performClick()
     }
 
+    @Test fun inlineEditorUsesTheSpaceAboveTheRealKeyboardAndSaves() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val title = "IME regression course"
+        compose.runOnUiThread { model.selectDate(model.selectedDate.plusDays(1)) }
+        compose.onNodeWithContentDescription("添加课程").performClick()
+        compose.onNodeWithText("课程名称").performTouchInput { click() }
+        fun imeVisible(): Boolean = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        compose.waitUntil(8_000) { imeVisible() }
+        compose.onNodeWithText("课程名称").performTextInput(title)
+        compose.onNodeWithText(title).assertIsDisplayed()
+        val panel = compose.onNodeWithTag("inline-course-panel").fetchSemanticsNode().boundsInRoot
+        val overlay = compose.onNodeWithTag("inline-course-editor").fetchSemanticsNode().boundsInRoot
+        val inset = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)!!
+        val keyboardTop = compose.activity.window.decorView.height - inset.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        assertEquals(overlay.top, panel.top, 2f)
+        assertEquals(keyboardTop.toFloat(), panel.bottom, 3f)
+        saveScreen("course-editor-with-keyboard.png")
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(8_000) { !imeVisible() }
+        compose.onNodeWithText(title).assertIsDisplayed()
+        compose.onNodeWithText("教室").performTouchInput { click() }
+        compose.waitUntil(8_000) { imeVisible() }
+        compose.onNodeWithText("教室").performTextInput("B203")
+        compose.onNodeWithText("保存").assertIsDisplayed().performClick()
+        compose.waitUntil(8_000) { model.edit == null && !imeVisible() }
+        assertTrue(data().schedule.courses.any { it.name == title && it.room == "B203" })
+    }
+
     @Test fun appearancePreferencesPersistAcrossRecreationAndLargeType() {
         compose.runOnUiThread { model.open(NativePage.APPEARANCE) }
         compose.onNodeWithText("浅色 · 晴日").performClick()
