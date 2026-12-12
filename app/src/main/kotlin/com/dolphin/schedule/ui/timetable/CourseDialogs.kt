@@ -89,7 +89,7 @@ private fun DetailLine(label: String,value: String) {
 }
 
 @Composable
-fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
+fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel,reduced: Boolean=false) {
     val insets=dolphinInsets(data.settings)
     val seed=plan.seed
     var name by rememberSaveable { mutableStateOf(seed.name) }
@@ -113,9 +113,8 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
     val editor: @Composable (Modifier) -> Unit = { modifier ->
         val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val focus=androidx.compose.ui.platform.LocalFocusManager.current
-        val predictiveBack=rememberPredictivePageBack(enabled=true,route=plan.seed.id) { close() }
         Scaffold(
-            modifier=modifier.then(predictiveBack.foreground),containerColor=MaterialTheme.colorScheme.background,
+            modifier=modifier,containerColor=MaterialTheme.colorScheme.background,
             contentWindowInsets=if(plan.inline)WindowInsets(0,0,0,0) else insets,
             topBar={Row(Modifier.windowInsetsPadding(if(plan.inline)WindowInsets(0,0,0,0) else insets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick={close()},enabled=!model.busy) { Text("取消") }
@@ -182,14 +181,15 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
         if(discard)AlertDialog(onDismissRequest={discard=false},title={Text("放弃这次修改？")},text={Text("尚未保存的内容会被丢弃。")},confirmButton={TextButton(onClick={discard=false;model.cancelEdit()}) { Text("放弃修改") }},dismissButton={TextButton(onClick={discard=false}) { Text("继续编辑") }})
     }
     if(plan.inline) {
+        val back=rememberPredictivePageBack(enabled=!model.busy,route=plan.seed.id,reduced=reduced,sheet=true,preview=!dirty) { close() }
         var panelHeight by remember { mutableIntStateOf(0) }
-        val entrance=remember { Animatable(0f) }
+        val entrance=remember { Animatable(if(reduced)1f else 0f) }
         LaunchedEffect(entrance) { entrance.animateTo(1f,tween(DolphinMotion.SHEET,easing=DolphinMotion.enter)) }
         val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Box(Modifier.fillMaxSize().imePadding().testTag("inline-course-editor")) {
-            Box(Modifier.matchParentSize().graphicsLayer { alpha=entrance.value }.background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
+            Box(Modifier.matchParentSize().graphicsLayer { alpha=entrance.value*(1f-back.progress()) }.background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
             Surface(
-                modifier=Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))
+                modifier=Modifier.align(Alignment.BottomCenter).then(back.foreground).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))
                     .fillMaxWidth().fillMaxHeight(if (imeVisible) 1f else .83f).testTag("inline-course-panel")
                     .onSizeChanged { panelHeight = it.height }
                     .offset { IntOffset(0, if (imeVisible) 0 else (panelHeight * (1f - entrance.value)).toInt()) },
@@ -200,7 +200,8 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
         }
     } else Dialog(onDismissRequest={close()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnBackPress=false)) {
         SystemBarAppearance()
-        editor(Modifier.fillMaxSize().imePadding())
+        val back=rememberPredictivePageBack(enabled=!model.busy,route=plan.seed.id,reduced=reduced) { close() }
+        editor(Modifier.fillMaxSize().imePadding().then(back.foreground))
     }
 }
 

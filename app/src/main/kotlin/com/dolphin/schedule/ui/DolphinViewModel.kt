@@ -69,7 +69,8 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     var tab by mutableStateOf(saved.get<String>("tab")?.let { runCatching { MainTab.valueOf(it) }.getOrNull() } ?: MainTab.LIST);private set
     private var gridMode by mutableStateOf(saved.get<CalendarMode>("gridMode") ?: CalendarMode.GRID)
     internal val calendarMode: CalendarMode
-        get()=when(tab) {
+        get()=modeFor(tab)
+    internal fun modeFor(tab: MainTab)=when(tab) {
             MainTab.GRID -> gridMode
             MainTab.OVERVIEW -> CalendarMode.MONTH
             else -> CalendarMode.DAY
@@ -202,7 +203,8 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     }
     fun selectDate(date: LocalDate) { require(date.year in 1900..9999);if(firstMonday(date.toString())!=firstMonday(selectedDate.toString()))layout.exit();selectedDate=date;saved["date"]=date.toString() }
     fun moveDate(days: Long) { runCatching { selectDate(selectedDate.plusDays(days)) }.onFailure { message("已到可选日期边界") } }
-    internal fun leaveSearch() = select(saved.get<MainTab>("searchOrigin") ?: MainTab.LIST)
+    internal val searchOrigin get()=saved.get<MainTab>("searchOrigin") ?: MainTab.LIST
+    internal fun leaveSearch() = select(searchOrigin)
     fun select(tab: MainTab) {
         if(this.tab==tab && pages.isEmpty())return
         layout.exit()

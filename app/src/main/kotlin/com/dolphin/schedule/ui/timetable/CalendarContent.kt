@@ -80,9 +80,8 @@ internal fun lunarDate(date: LocalDate): String {
 }
 
 @Composable
-internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp) {
+internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp,mode: CalendarMode) {
     val date=model.selectedDate
-    val mode=model.calendarMode
     val monthly=mode==CalendarMode.MONTH
     val start=YearMonth.of(1900,1)
     val index=(date.year-1900)*12+date.monthValue-1
@@ -98,7 +97,7 @@ internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp
                 Text("${visible.year}年${visible.monthValue}月",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                 Text(mode.title+" · "+if(week in 1..data.schedule.term.weeks)"第 $week 周" else "学期外",style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
             }
-            if(!monthly)ViewPicker(model)
+            if(!monthly)ViewPicker(model,current=mode)
             QuickTools(data,model)
         }
         if(monthly) {

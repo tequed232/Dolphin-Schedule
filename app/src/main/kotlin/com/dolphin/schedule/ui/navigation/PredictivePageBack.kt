@@ -26,6 +26,7 @@ internal class PredictiveBackMotion(
     val foreground: Modifier,
     val destination: Modifier,
     val previewVisible: Boolean,
+    val progress: () -> Float,
 )
 
 @Composable
@@ -34,6 +35,7 @@ internal fun rememberPredictivePageBack(
     route: Any?,
     reduced: Boolean = false,
     preview: Boolean = false,
+    sheet: Boolean = false,
     onBack: (previewCompleted: Boolean) -> Unit,
 ): PredictiveBackMotion {
     val progress=remember { Animatable(0f) }
@@ -57,9 +59,11 @@ internal fun rememberPredictivePageBack(
             events.collect { event ->
                 receivedProgress=true
                 edge=event.swipeEdge
-                progress.snapTo(event.progress.coerceIn(0f,1f))
+                if (latestEnabled && latestRoute==origin && latestAnimate) {
+                    progress.snapTo(event.progress.coerceIn(0f,1f))
+                }
             }
-            if(receivedProgress && latestAnimate) {
+            if(receivedProgress && latestAnimate && latestEnabled && latestRoute==origin) {
                 val remaining=((1f-progress.value)*DolphinMotion.BACK_COMPLETE).toInt()
                 progress.animateTo(1f,tween(remaining,easing=DolphinMotion.standard))
             }
@@ -78,15 +82,16 @@ internal fun rememberPredictivePageBack(
     val showPreview by remember(progress) { derivedStateOf { progress.value > 0f } }
     fun scale(value: Float) = 1f - .08f * value
     fun offset(value: Float, width: Float): Float {
-        val slide = if (preview) width * value * value * value else 0f
+        val slide = if (preview) width * value * (.44f + .56f * value) else 0f
         return (distance * value + slide) * if (edge == 0) 1f else -1f
     }
     val foreground = Modifier.graphicsLayer {
         val value=if(animate)progress.value else 0f
         scaleX=scale(value);scaleY=scaleX
-        translationX=offset(value,size.width)
+        translationX=if(sheet) 0f else offset(value,size.width)
+        translationY=if(sheet) size.height*value*(if(preview) .32f+.68f*value else .13f) else 0f
         alpha = if (preview) 1f - .12f * value else 1f
-        transformOrigin=TransformOrigin(if(edge==0)1f else 0f,.5f)
+        transformOrigin=if(sheet) TransformOrigin(.5f,1f) else TransformOrigin(if(edge==0)1f else 0f,.5f)
         shape=ContinuousCornerShape((24f*value).dp);clip=value>0f
     }
     val destination = Modifier.drawWithContent {
@@ -107,10 +112,10 @@ internal fun rememberPredictivePageBack(
         clipPath(exclusion, ClipOp.Difference) { this@drawWithContent.drawContent() }
     }.graphicsLayer {
         val value = progress.value
-        alpha = .72f + .28f * value
+        alpha = .62f + .38f * value
         scaleX = .98f + .02f * value
         scaleY = scaleX
         translationX = distance * (1f - value) * if (edge == 0) -1f else 1f
     }
-    return PredictiveBackMotion(foreground, destination, enabled && preview && animate && showPreview)
+    return PredictiveBackMotion(foreground, destination, enabled && preview && animate && showPreview) { if(animate)progress.value else 0f }
 }

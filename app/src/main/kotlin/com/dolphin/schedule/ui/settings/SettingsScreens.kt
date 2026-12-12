@@ -50,8 +50,8 @@ fun NativeSettingsScreen(data: AppData,model: DolphinViewModel,scroll: androidx.
     val colors=MaterialTheme.colorScheme
     val schedule=data.schedule
     val week=weekOf(LocalDate.now(),schedule.term.startDate)
-    Column(Modifier.fillMaxSize().padding(bottom=bottomClearance).verticalScroll(scroll)
-        .padding(start=18.dp,end=18.dp,top=20.dp,bottom=24.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(scroll)
+        .padding(start=18.dp,end=18.dp,top=20.dp,bottom=24.dp+bottomClearance),
         verticalArrangement=Arrangement.spacedBy(20.dp)) {
         Text("设置",style=MaterialTheme.typography.headlineLarge)
         Surface(onClick={model.open(NativePage.TERM)},shape=ContinuousCornerShape(24.dp),

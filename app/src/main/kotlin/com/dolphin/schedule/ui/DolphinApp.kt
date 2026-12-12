@@ -1,6 +1,10 @@
 package com.dolphin.schedule.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -38,7 +42,8 @@ import com.dolphin.schedule.ui.common.dolphinInsets
 import com.dolphin.schedule.ui.common.observeDolphinPerformance
 import com.dolphin.schedule.ui.common.rememberNativePerformance
 import com.dolphin.schedule.ui.navigation.PageLocation
-import com.dolphin.schedule.ui.navigation.rememberPageMotion
+import com.dolphin.schedule.ui.navigation.PageMotion
+import androidx.compose.animation.core.updateTransition
 import com.dolphin.schedule.ui.navigation.rememberPredictivePageBack
 import androidx.compose.ui.platform.testTag
 import com.dolphin.schedule.ui.notifications.NativeNotificationPermission
@@ -80,11 +85,13 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             }
             val page=model.pages.lastOrNull()
             val performance=rememberNativePerformance(preferences.performance)
-            val location = PageLocation(model.tab,page,model.pages.size,model.calendarMode.name)
+            val location = PageLocation(model.tab,page,model.pages.size,model.calendarMode,data?.onboarded==false || model.showGuide)
+            val searching=page==null && model.tab==MainTab.SEARCH
+            val backTab=if(searching)model.searchOrigin else model.tab
             var previewCompletedAt by remember { mutableStateOf<PageLocation?>(null) }
-            val previewCompleted = previewCompletedAt == location
-            val pageMotion = rememberPageMotion(location, performance.reduced, previewCompleted)
-            SideEffect { if (previewCompleted) previewCompletedAt = null }
+            val previewCompleted = remember(location) { previewCompletedAt == location }
+            val transition = updateTransition(location,label="页面衔接")
+            SideEffect { previewCompletedAt = null }
             val savedTabs=rememberSaveableStateHolder()
             // 手势预览和正式页面在不同的组合位置，共用滚动状态以防交接时跳回顶部。
             val settingsScroll=rememberScrollState()
@@ -93,23 +100,22 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             val keyboard=WindowInsets.ime.getBottom(LocalDensity.current)>0
             val layoutEditing=page==null && model.tab==MainTab.GRID && model.layout.selectedId!=null
             val predictiveBack=rememberPredictivePageBack(
-                enabled=(page!=null || layoutEditing) && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
-                route=if (page != null) location else model.layout.selectedId,
+                enabled=(page!=null || layoutEditing || searching) && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
+                route=if (page != null || searching) location else model.layout.selectedId,
                 reduced=performance.reduced,
-                preview=page != null && model.canPreviewPageBack(page),
+                preview=searching || (page != null && model.canPreviewPageBack(page)),
             ) { completed ->
                 if (layoutEditing) {
                     model.layout.requestExit()
                 } else {
                     val depth = model.pages.size
-                    model.back()
-                    if (completed && model.pages.size < depth) {
-                        previewCompletedAt = PageLocation(model.tab,model.pages.lastOrNull(),model.pages.size,model.calendarMode.name)
+                    if(searching)model.leaveSearch() else model.back()
+                    if (completed && (searching || model.pages.size < depth)) {
+                        previewCompletedAt = PageLocation(model.tab,model.pages.lastOrNull(),model.pages.size,model.calendarMode)
                     }
                 }
             }
-            BackHandler(enabled=model.tab==MainTab.SEARCH && page==null && model.edit==null && model.detailId==null && !model.books.open) { model.leaveSearch() }
-            BackHandler(enabled=model.showGuide) { model.finishGuide() }
+            val guideBack=rememberPredictivePageBack(model.showGuide,location,performance.reduced) { model.finishGuide() }
             val performanceObserver=if(data?.background!=null && preferences.backgroundEnabled)Modifier.observeDolphinPerformance(performance) else Modifier
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(performanceObserver)) {
             data?.let { SavedBackground(it,blurOverride=model.background.previewBlur,reduced=performance.reduced) }
@@ -131,7 +137,7 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                         is RepositoryState.Ready -> {
                             val value=current.snapshot.data
                             val welcome=!value.onboarded || model.showGuide
-                            if (!welcome && predictiveBack.previewVisible) {
+                            if (!welcome && predictiveBack.previewVisible && transition.currentState==location) {
                                 val previousPage = model.pages.getOrNull(model.pages.lastIndex - 1)
                                 Box(
                                     Modifier.fillMaxSize()
@@ -149,27 +155,37 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                         },
                                 ) {
                                     Column(Modifier.fillMaxSize()) {
-                                        DestinationContent(previousPage, value, model, savedTabs, settingsScroll, safeBottom, keyboard, performance.reduced, onAcademic, preview = true)
+                                        DestinationContent(previousPage, value, model, savedTabs, settingsScroll, safeBottom, keyboard, performance.reduced, onAcademic, preview = true,tab=backTab,mode=model.modeFor(backTab))
                                     }
-                                    if (previousPage == null && !keyboard) {
+                                    if (previousPage == null && !keyboard && !searching) {
                                         Box(Modifier.align(Alignment.BottomCenter).padding(horizontal=16.dp,vertical=8.dp).widthIn(max=320.dp).fillMaxWidth()) {
-                                            CalendarDock(model,true)
+                                            CalendarDock(model,true,backTab)
                                         }
                                     }
                                 }
                             }
-                            Column(Modifier.fillMaxSize().then(pageMotion).then(predictiveBack.foreground).testTag("page-content")) {
-                                if(welcome)NativeWelcomeScreen(model.busy,{model.finishGuide("import")},{model.finishGuide("manual")},{model.finishGuide()})
-                                else DestinationContent(page, value, model, savedTabs, settingsScroll, safeBottom, keyboard, performance.reduced, onAcademic)
+                            Box(Modifier.fillMaxSize().then(if(model.showGuide)guideBack.foreground else predictiveBack.foreground).testTag("page-content")) {
+                                transition.PageMotion(performance.reduced || previewCompleted) { route,outgoing ->
+                                    if(route.welcome)NativeWelcomeScreen(model.busy,{model.finishGuide("import")},{model.finishGuide("manual")},{model.finishGuide()})
+                                    else DestinationContent(route.page,value,model,savedTabs,settingsScroll,safeBottom,keyboard,performance.reduced,onAcademic,
+                                        preview=outgoing,tab=route.tab,mode=route.mode)
+                                }
                             }
-                            if(!welcome && page==null && (!keyboard || (layoutEditing && model.edit==null)) && !model.books.open)Crossfade(
-                                targetState=layoutEditing,
+                            val dockTime=if(performance.reduced || previewCompleted || keyboard)0 else DolphinMotion.SELECTION
+                            AnimatedVisibility(
+                                visible=!welcome && page==null && (!keyboard || (layoutEditing && model.edit==null)) && !model.books.open,
                                 modifier=Modifier.align(Alignment.BottomCenter).padding(start=16.dp,end=16.dp,top=8.dp,bottom=8.dp+(if(keyboard)0.dp else safeBottom)).widthIn(max=320.dp).fillMaxWidth(),
-                                animationSpec=tween(if(performance.reduced)0 else DolphinMotion.SELECTION),
-                                label="课表编辑工具栏",
-                            ) { editing ->
-                                if(editing)LayoutEditToolbar(model.layout,model::editLayoutFields)
-                                else CalendarDock(model,performance.reduced)
+                                enter=fadeIn(tween(dockTime))+slideInVertically(tween(dockTime)) { it/3 },
+                                exit=fadeOut(tween(dockTime))+slideOutVertically(tween(dockTime)) { it/3 },
+                            ) {
+                                Crossfade(
+                                    targetState=layoutEditing,
+                                    animationSpec=tween(if(performance.reduced)0 else DolphinMotion.SELECTION),
+                                    label="课表编辑工具栏",
+                                ) { editing ->
+                                    if(editing)LayoutEditToolbar(model.layout,model::editLayoutFields)
+                                    else CalendarDock(model,performance.reduced,if(searching)backTab else model.tab)
+                                }
                             }
                             if(!welcome && page==null && !keyboard && model.tab in listOf(MainTab.LIST,MainTab.GRID) && value.settings.showNavigation && model.layout.selectedId==null) {
                                 val now=rememberTimetableNow()
@@ -184,8 +200,8 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                 key(plan.seed.id) {
                                     // The activity content already stops above the IME when it is visible.
                                     if (plan.inline) Box(Modifier.fillMaxSize().consumeWindowInsets(insets)) {
-                                        CourseEditor(plan,value,model)
-                                    } else CourseEditor(plan,value,model)
+                                        CourseEditor(plan,value,model,performance.reduced)
+                                    } else CourseEditor(plan,value,model,performance.reduced)
                                 }
                             }
                             model.periodEdit?.let { plan -> key(plan.index) { PeriodEditor(plan,model) } }
@@ -225,7 +241,9 @@ private fun DestinationContent(
     keyboard: Boolean,
     reduced: Boolean,
     onAcademic: (Boolean) -> Unit,
-    preview: Boolean = false,
+    preview: Boolean,
+    tab: MainTab,
+    mode: CalendarMode,
 ) {
     if (page != null) {
         NativeSettingsPage(page, data, model, onAcademic, reduced, preview)
@@ -234,12 +252,12 @@ private fun DestinationContent(
     if (data.pendingAcademic != null) {
         com.dolphin.schedule.ui.importing.AcademicPendingBanner(model::openAcademicUpdate)
     }
-    val clearance = (if(model.tab==MainTab.SETTINGS || model.tab==MainTab.SEARCH || model.tab==MainTab.OVERVIEW)76.dp else 128.dp) + safeBottom
-    savedTabs.SaveableStateProvider(if(model.tab==MainTab.LIST || model.tab==MainTab.GRID)model.calendarMode.name else model.tab) {
-        when (model.tab) {
+    val clearance = (if(tab==MainTab.SETTINGS || tab==MainTab.SEARCH || tab==MainTab.OVERVIEW)76.dp else 128.dp) + safeBottom
+    savedTabs.SaveableStateProvider(if(tab==MainTab.LIST || tab==MainTab.GRID)mode.name else tab) {
+        when (tab) {
             MainTab.LIST -> NativeDayScreen(data,model,clearance)
-            MainTab.GRID -> if(model.calendarMode==CalendarMode.GRID)NativeWeekScreen(data, model, clearance, reducedMotion = reduced) else CalendarContent(data,model,clearance)
-            MainTab.OVERVIEW -> CalendarContent(data,model,clearance)
+            MainTab.GRID -> if(mode==CalendarMode.GRID)NativeWeekScreen(data, model, clearance, reducedMotion = reduced) else CalendarContent(data,model,clearance,mode)
+            MainTab.OVERVIEW -> CalendarContent(data,model,clearance,mode)
             MainTab.SEARCH -> NativeSearchScreen(data, model, if (keyboard) 0.dp else clearance)
             MainTab.SETTINGS -> NativeSettingsScreen(data, model, settingsScroll, clearance)
         }

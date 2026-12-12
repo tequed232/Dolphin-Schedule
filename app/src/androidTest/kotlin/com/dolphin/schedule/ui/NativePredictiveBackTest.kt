@@ -95,9 +95,42 @@ class NativePredictiveBackTest {
         assertEquals(baseline,(repository.state.value as RepositoryState.Ready).snapshot.data)
     }
 
+    @Test fun searchReturnsToItsOriginalCalendarOnlyOnCommit() {
+        compose.runOnIdle { model.showCalendar(CalendarMode.WEEK) }
+        compose.onNodeWithContentDescription("搜索").performClick()
+        compose.onNodeWithText("搜索").assertIsDisplayed()
+        startGesture(.55f)
+        compose.onNodeWithTag("back-preview",useUnmergedTree=true).assertExists()
+        compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
+        compose.runOnIdle { assertEquals(MainTab.SEARCH,model.tab) }
+        startGesture(.8f,BackEventCompat.EDGE_RIGHT)
+        compose.runOnUiThread { dispatcher().onBackPressed() }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(CalendarMode.WEEK,model.calendarMode) }
+        compose.onNodeWithTag("calendar-timeline").assertIsDisplayed()
+    }
+
+    @Test fun inlinePanelMovesWithGestureAndRestoresOnCancel() {
+        val data=(repository.state.value as RepositoryState.Ready).snapshot.data
+        compose.runOnIdle { model.startEdit(data,inline=true) }
+        val panel=compose.onNodeWithTag("inline-course-panel")
+        val top=panel.fetchSemanticsNode().boundsInRoot.top
+        startGesture(.55f)
+        assertTrue(panel.fetchSemanticsNode().boundsInRoot.top>top+5f)
+        compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertEquals(top,panel.fetchSemanticsNode().boundsInRoot.top,1f)
+        startGesture(.75f)
+        compose.runOnUiThread { dispatcher().onBackPressed() }
+        compose.waitForIdle()
+        panel.assertDoesNotExist()
+    }
+
     @Test fun backToTabPreviewsAndRestoresSavedSettingsScroll() {
         compose.runOnUiThread { model.select(MainTab.SETTINGS) }
-        val row=compose.onNodeWithText("外观").performScrollTo()
+        // 给悬浮 Dock 留出可点空间。
+        compose.onNodeWithText("同步与备份").performScrollTo()
+        val row=compose.onNodeWithText("外观").assertIsDisplayed()
         val before=row.fetchSemanticsNode().boundsInRoot.top
         row.performClick()
         compose.onNodeWithText("深浅模式").assertIsDisplayed()

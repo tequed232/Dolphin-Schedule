@@ -12,17 +12,16 @@ import com.dolphin.schedule.ui.*
 import com.dolphin.schedule.ui.navigation.CapsuleNavigation
 
 @Composable
-internal fun CalendarDock(model: DolphinViewModel,reduced: Boolean) {
-    CapsuleNavigation(model.tab,model::select,Modifier.fillMaxWidth(),reduced,onToday={
+internal fun CalendarDock(model: DolphinViewModel,reduced: Boolean,selected: MainTab=model.tab) {
+    CapsuleNavigation(selected,model::select,Modifier.fillMaxWidth(),reduced,onToday={
         if(model.tab==MainTab.SETTINGS || model.tab==MainTab.SEARCH)model.showCalendar(CalendarMode.DAY)
         model.returnToday()
     })
 }
 
 @Composable
-internal fun ViewPicker(model: DolphinViewModel,enabled: Boolean=true) {
+internal fun ViewPicker(model: DolphinViewModel,enabled: Boolean=true,current: CalendarMode=model.calendarMode) {
     var open by remember { mutableStateOf(false) }
-    val current=model.calendarMode
     val label=when(current) {
         CalendarMode.GRID -> "按节次"
         CalendarMode.WEEK -> "按时间"

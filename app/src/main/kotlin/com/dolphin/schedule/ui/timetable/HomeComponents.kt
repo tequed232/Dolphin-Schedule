@@ -61,7 +61,7 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
                 QuickTools(data,model,browsingEnabled)
             }
             if(weekly)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                ViewPicker(model,browsingEnabled)
+                ViewPicker(model,browsingEnabled,com.dolphin.schedule.ui.CalendarMode.GRID)
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick={model.moveDate(-7)},enabled=browsingEnabled,modifier=Modifier.semantics { contentDescription="上一周" }) { HomeSymbol(HomeIcon.BACK) }
                 val monday=firstMonday(date.toString())

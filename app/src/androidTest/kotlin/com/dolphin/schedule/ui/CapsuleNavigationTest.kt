@@ -36,7 +36,8 @@ import com.dolphin.schedule.ui.navigation.CapsuleNavigation
 import com.dolphin.schedule.ui.navigation.dockTabs
 import com.dolphin.schedule.ui.navigation.PageLocation
 import com.dolphin.schedule.ui.MainTab
-import com.dolphin.schedule.ui.navigation.rememberPageMotion
+import com.dolphin.schedule.ui.navigation.PageMotion
+import androidx.compose.animation.core.updateTransition
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -77,8 +78,9 @@ class CapsuleNavigationTest {
             var selected by remember { mutableStateOf(MainTab.LIST) }
             DolphinTheme(Preferences(dynamicColor=false)) {
                 Column {
-                    val motion=rememberPageMotion(PageLocation(selected,null,0),reduced=false)
-                    Box(Modifier.then(motion)) { Text("当前页面：${selected.title}") }
+                    updateTransition(PageLocation(selected,null,0,CalendarMode.DAY)).PageMotion(false) { route,_ ->
+                        Text("当前页面：${route.tab.title}")
+                    }
                     CapsuleNavigation(selected,{selected=it})
                 }
             }
@@ -102,8 +104,9 @@ class CapsuleNavigationTest {
         compose.setContent {
             DolphinTheme(Preferences(dynamicColor=false)) {
                 Box(Modifier.width(300.dp)) {
-                    Box(Modifier.then(rememberPageMotion(PageLocation(selected.value,null,0),reduced=false))
-                        .size(48.dp).testTag("moving-page"))
+                    updateTransition(PageLocation(selected.value,null,0,CalendarMode.DAY)).PageMotion(false) { route,_ ->
+                        Box(Modifier.size(48.dp).testTag("moving-"+route.tab.name))
+                    }
                 }
             }
         }
@@ -111,14 +114,15 @@ class CapsuleNavigationTest {
         try {
             compose.runOnIdle { selected.value=MainTab.GRID }
             compose.mainClock.advanceTimeBy(32)
-            val previous=compose.onNodeWithTag("moving-page").fetchSemanticsNode().boundsInRoot.left
+            val previous=compose.onNodeWithTag("moving-GRID",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot.left
             assertTrue("第一段移动应已开始",previous>0f)
             compose.runOnIdle { selected.value=MainTab.LIST }
             compose.mainClock.advanceTimeBy(16)
-            val reversed=compose.onNodeWithTag("moving-page").fetchSemanticsNode().boundsInRoot.left
+            val reversed=compose.onNodeWithTag("moving-GRID",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot.left
             assertTrue("反向切换应延续当前绘制位置",reversed>0f && reversed<=previous+1f)
             compose.mainClock.advanceTimeBy(400)
-            assertTrue(compose.onNodeWithTag("moving-page").fetchSemanticsNode().boundsInRoot.left<1f)
+            compose.onNodeWithTag("moving-GRID",useUnmergedTree=true).assertDoesNotExist()
+            assertTrue(compose.onNodeWithTag("moving-LIST").fetchSemanticsNode().boundsInRoot.left<1f)
         } finally { compose.mainClock.autoAdvance=true }
     }
     private fun saveCapsule(name: String) {
