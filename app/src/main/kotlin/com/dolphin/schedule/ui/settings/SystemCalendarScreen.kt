@@ -32,9 +32,8 @@ internal fun SystemCalendarScreen(schedule: Schedule) {
     val ledger=remember(context.applicationContext) { CalendarEventLedger(context.applicationContext) }
     val scope=rememberCoroutineScope()
     val latestSchedule by rememberUpdatedState(schedule)
-    var targets by remember { mutableStateOf<List<CalendarTarget>?>(null) }
     var selected by remember { mutableStateOf<CalendarTarget?>(null) }
-    var choosingCalendar by remember { mutableStateOf(false) }
+    var pending by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<CalendarScope?>(null) }
     var choosingCourse by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Pair<Schedule,CalendarImportPlan>?>(null) }
     var maintenance by remember { mutableStateOf<CalendarMaintenance?>(null) }
@@ -49,15 +48,21 @@ internal fun SystemCalendarScreen(schedule: Schedule) {
         scope.launch {
             try { block() }
             catch(cancelled: CancellationException) { throw cancelled }
-            catch(failure: Exception) { status=failure.message ?: fallback }
+            catch(failure: SecurityException) { selected=null;status="请在应用设置中允许读写日历，然后重试。" }
+            catch(failure: Exception) { selected=null;status=failure.message ?: fallback }
             finally { busy=false }
         }
     }
     fun readCalendars()=perform("无法读取系统日历") {
-        val available=withContext(Dispatchers.IO) { ledger.calendars() }
-        targets=available
-        if(available.isEmpty())status="没有可写入的日历，请先在系统日历中添加日历。"
-        else choosingCalendar=true
+        val target=withContext(Dispatchers.IO) { ledger.resolveTarget() }
+        selected=target
+        val kind=pending
+        pending=null
+        if(kind==CalendarScope.COURSE)choosingCourse=true
+        else if(kind!=null) {
+            val baseline=latestSchedule
+            preview=baseline to withContext(Dispatchers.Default) { planCalendarImport(baseline,kind,LocalDate.now(),ZoneId.systemDefault()) }
+        }
     }
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if(permissions.all { result[it]==true })readCalendars()
@@ -86,19 +91,23 @@ internal fun SystemCalendarScreen(schedule: Schedule) {
     val dateTime=DateTimeFormatter.ofPattern("M月d日 HH:mm").withZone(ZoneId.systemDefault())
     fun whenStarts(value: Long?)=value?.let { dateTime.format(Instant.ofEpochMilli(it)) }.orEmpty()
 
+    fun connect(kind: CalendarScope?) {
+        pending=kind
+        if(permissions.all { context.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED })readCalendars()
+        else request.launch(permissions)
+    }
     SettingsContent {
-        Text("将课程按日期导入系统日历。",style=MaterialTheme.typography.bodyMedium)
-        OutlinedButton(enabled=!busy,onClick={
-            if(permissions.all { context.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED })readCalendars()
-            else request.launch(permissions)
-        },modifier=Modifier.fillMaxWidth()) { Text(selected?.name?.ifBlank { selected?.account } ?: "选择目标日历") }
-        selected?.let { Text(it.account,style=MaterialTheme.typography.bodySmall) }
+        Text("导入系统日历",style=MaterialTheme.typography.titleLarge)
+        Text("课程会写入 Dolphin Schedule 专用日历。系统无法创建时，使用可写的本地日历。")
         CalendarScope.entries.forEach { kind ->
-            OutlinedButton(enabled=selected!=null && !busy && schedule.courses.isNotEmpty(),onClick={
-                if(kind==CalendarScope.COURSE)choosingCourse=true else prepare(kind)
-            },modifier=Modifier.fillMaxWidth()) { Text(kind.title) }
+            OutlinedButton(enabled=!busy && schedule.courses.isNotEmpty(),onClick={connect(kind)},modifier=Modifier.fillMaxWidth()) { Text(kind.title) }
+        }
+        if(selected==null)TextButton(enabled=!busy,onClick={connect(null)}) { Text(if(status==null)"管理已导入课程" else "重试") }
+        if(status!=null && permissions.any { context.checkSelfPermission(it)!=PackageManager.PERMISSION_GRANTED }) {
+            TextButton(onClick={ context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+context.packageName))) }) { Text("打开应用设置") }
         }
         selected?.let { target ->
+            Text("当前日历 · "+target.name.ifBlank { target.account })
             HorizontalDivider()
             OutlinedButton(enabled=!busy,onClick={prepareUpdate(target)},modifier=Modifier.fillMaxWidth()) { Text("更新已导入课程") }
             OutlinedButton(enabled=!busy,onClick={perform("无法读取日历记录") {
@@ -111,15 +120,6 @@ internal fun SystemCalendarScreen(schedule: Schedule) {
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         status?.let { Text(it,style=MaterialTheme.typography.bodyMedium) }
     }
-    if(choosingCalendar)AlertDialog(
-        onDismissRequest={choosingCalendar=false},title={Text("选择目标日历")},
-        text={ LazyColumn(Modifier.heightIn(max=340.dp)) {
-            items(targets.orEmpty(),key={it.id}) { target ->
-                ListItem(headlineContent={Text(target.name.ifBlank { target.account })},supportingContent={Text(target.account)},
-                    modifier=Modifier.clickable { selected=target;choosingCalendar=false })
-            }
-        } },confirmButton={TextButton(onClick={choosingCalendar=false}) { Text("取消") }},
-    )
     if(choosingCourse)AlertDialog(
         onDismissRequest={choosingCourse=false},title={Text("选择课程")},
         text={ LazyColumn(Modifier.heightIn(max=340.dp)) {

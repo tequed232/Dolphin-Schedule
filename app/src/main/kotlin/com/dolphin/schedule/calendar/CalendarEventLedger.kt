@@ -2,6 +2,7 @@ package com.dolphin.schedule.calendar
 
 import android.content.ContentProviderOperation
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
@@ -15,7 +16,7 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class CalendarTarget(val id: Long,val name: String,val account: String,val accountType: String)
+internal data class CalendarTarget(val id: Long,val name: String,val account: String,val accountType: String,val internalName: String="",val writable: Boolean=true)
 internal data class CalendarImportResult(val inserted: Int,val existing: Int)
 internal data class CalendarEventRow(val id: Long,val marker: String,val values: List<String?>) {
     val title get()=values[0].orEmpty()
@@ -30,14 +31,51 @@ internal class CalendarEventLedger(private val context: Context) {
     private val storage=context.getSharedPreferences("system-calendar-ledger",Context.MODE_PRIVATE)
     private val resolver=context.contentResolver
 
-    fun calendars(): List<CalendarTarget> {
-        val columns=arrayOf(Calendars._ID,Calendars.CALENDAR_DISPLAY_NAME,Calendars.ACCOUNT_NAME,Calendars.ACCOUNT_TYPE)
+    fun calendars()=availableCalendars().filter { it.writable }
+
+    // 本地专用账户不借用用户的云端同步身份。先查只读条目，避免重复创建。
+    fun resolveTarget(): CalendarTarget = synchronized(writeLock) {
+        val account=context.packageName
+        val local=CalendarContract.ACCOUNT_TYPE_LOCAL
+        val name="dolphin_schedule"
+        fun owned(target: CalendarTarget)=target.accountType==local && target.account==account && target.internalName==name
+        var calendars=availableCalendars()
+        calendars.firstOrNull { owned(it) && it.writable }?.let { return@synchronized it }
+        if(calendars.none(::owned)) {
+            val uri=Calendars.CONTENT_URI.buildUpon()
+                .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER,"true")
+                .appendQueryParameter(Calendars.ACCOUNT_NAME,account)
+                .appendQueryParameter(Calendars.ACCOUNT_TYPE,local).build()
+            val values=ContentValues().apply {
+                put(Calendars.ACCOUNT_NAME,account)
+                put(Calendars.ACCOUNT_TYPE,local)
+                put(Calendars.OWNER_ACCOUNT,account)
+                put(Calendars.NAME,name)
+                put(Calendars.CALENDAR_DISPLAY_NAME,"Dolphin Schedule")
+                put(Calendars.CALENDAR_COLOR,0xFF39C5BB.toInt())
+                put(Calendars.CALENDAR_ACCESS_LEVEL,Calendars.CAL_ACCESS_OWNER)
+                put(Calendars.CALENDAR_TIME_ZONE,java.util.TimeZone.getDefault().id)
+                put(Calendars.VISIBLE,1)
+                put(Calendars.SYNC_EVENTS,1)
+            }
+            try { resolver.insert(uri,values) }
+            catch(failure: RuntimeException) {
+                if(context.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR)!=android.content.pm.PackageManager.PERMISSION_GRANTED)throw failure
+            }
+            calendars=availableCalendars()
+            calendars.firstOrNull { owned(it) && it.writable }?.let { return@synchronized it }
+        }
+        calendars.filter { it.writable && it.accountType==local }.minByOrNull { it.id }
+            ?: error("无法创建专用日历，也没有可写的本地日历。请在系统日历中启用本地账户后重试。")
+    }
+
+    private fun availableCalendars(): List<CalendarTarget> {
+        val columns=arrayOf(Calendars._ID,Calendars.CALENDAR_DISPLAY_NAME,Calendars.ACCOUNT_NAME,Calendars.ACCOUNT_TYPE,Calendars.NAME,Calendars.CALENDAR_ACCESS_LEVEL)
         return requireNotNull(resolver.query(
-            Calendars.CONTENT_URI,columns,"${Calendars.CALENDAR_ACCESS_LEVEL}>=?",
-            arrayOf(Calendars.CAL_ACCESS_CONTRIBUTOR.toString()),Calendars.CALENDAR_DISPLAY_NAME,
+            Calendars.CONTENT_URI,columns,"${Calendars.DELETED}=0",null,Calendars.CALENDAR_DISPLAY_NAME,
         )) { "无法读取系统日历" }.use { cursor ->
             buildList {
-                while(cursor.moveToNext())add(CalendarTarget(cursor.getLong(0),cursor.getString(1).orEmpty(),cursor.getString(2).orEmpty(),cursor.getString(3).orEmpty()))
+                while(cursor.moveToNext())add(CalendarTarget(cursor.getLong(0),cursor.getString(1).orEmpty(),cursor.getString(2).orEmpty(),cursor.getString(3).orEmpty(),cursor.getString(4).orEmpty(),cursor.getInt(5)>=Calendars.CAL_ACCESS_CONTRIBUTOR))
             }
         }
     }
@@ -90,7 +128,11 @@ internal class CalendarEventLedger(private val context: Context) {
                         .withValue(Events.CUSTOM_APP_URI,marker)
                         .build()
                 })
-                val results=resolver.applyBatch(CalendarContract.AUTHORITY,operations)
+                val results=try { resolver.applyBatch(CalendarContract.AUTHORITY,operations) }
+                catch(e: Exception) {
+                    if(e is SecurityException)throw e
+                    throw IllegalStateException("已新增 $inserted 个事件，后续写入中断。请重试，已写入的课程会自动跳过。",e)
+                }
                 pending.zip(results.asList()).forEach { (entry,result) ->
                     val (key,marker,event)=entry
                     val id=ContentUris.parseId(requireNotNull(result.uri))
@@ -185,7 +227,7 @@ internal class CalendarEventLedger(private val context: Context) {
     }
 
     private fun verifyTarget(target: CalendarTarget) {
-        require(calendars().any { it.id==target.id && it.account==target.account && it.accountType==target.accountType }) { "目标日历已变化，请重新选择" }
+        require(calendars().any { it.id==target.id && it.account==target.account && it.accountType==target.accountType && it.internalName==target.internalName }) { "目标日历已变化，请重试" }
     }
 
     private fun ownedRows(target: CalendarTarget): List<CalendarEventRow> {

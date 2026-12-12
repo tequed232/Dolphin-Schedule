@@ -20,7 +20,6 @@ import com.dolphin.schedule.ui.DolphinViewModel
 import com.dolphin.schedule.ui.NativePage
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -39,22 +38,21 @@ class CalendarEventLedgerTest {
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName,Manifest.permission.READ_CALENDAR)
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName,Manifest.permission.WRITE_CALENDAR)
         val resolver=context.contentResolver
-        val account="dolphin-test-${UUID.randomUUID()}"
+        val account=context.packageName
+        val ledger=CalendarEventLedger(context)
+        check(ledger.calendars().none { it.account==account && it.internalName=="dolphin_schedule" })
         val adapter=Calendars.CONTENT_URI.buildUpon().appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER,"true")
             .appendQueryParameter(Calendars.ACCOUNT_NAME,account).appendQueryParameter(Calendars.ACCOUNT_TYPE,CalendarContract.ACCOUNT_TYPE_LOCAL)
             .build()
-        val values=ContentValues().apply {
-            put(Calendars.ACCOUNT_NAME,account);put(Calendars.ACCOUNT_TYPE,CalendarContract.ACCOUNT_TYPE_LOCAL)
-            put(Calendars.NAME,account);put(Calendars.CALENDAR_DISPLAY_NAME,"Dolphin 测试日历")
-            put(Calendars.CALENDAR_ACCESS_LEVEL,Calendars.CAL_ACCESS_OWNER);put(Calendars.OWNER_ACCOUNT,account)
-            put(Calendars.CALENDAR_TIME_ZONE,"UTC");put(Calendars.VISIBLE,1);put(Calendars.SYNC_EVENTS,1)
-        }
-        val id=ContentUris.parseId(requireNotNull(resolver.insert(adapter,values)))
+        val target=ledger.resolveTarget()
+        val id=target.id
+        assertEquals("Dolphin Schedule",target.name)
+        assertEquals("dolphin_schedule",target.internalName)
+        assertEquals(account,target.account)
+        assertEquals(target,ledger.resolveTarget())
         val repository=NativeRepository.get(context)
         val original=runBlocking { (repository.initialize() as RepositoryState.Ready).snapshot.data }
         try {
-            val ledger=CalendarEventLedger(context)
-            val target=ledger.calendars().single { it.id==id && it.account==account }
             val course=Course(id="test-course",name="合成课程",room="A101",teacher="合成老师",day=1,start=1,end=2,weeks=listOf(1))
             val schedule=defaultSchedule().copy(courses=listOf(course))
             val event=planCalendarImport(schedule,CalendarScope.COURSE,LocalDate.now(),ZoneId.systemDefault(),course.id).occurrences.single()
@@ -66,10 +64,9 @@ class CalendarEventLedgerTest {
             compose.activityRule.scenario.onActivity { activity ->
                 ViewModelProvider(activity)[DolphinViewModel::class.java].open(NativePage.CALENDAR)
             }
-            compose.onNodeWithText("选择目标日历").performClick()
-            compose.waitUntil(5_000) { compose.onAllNodesWithText(target.name).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText(target.name).performClick()
+            compose.onNodeWithText("选择目标日历").assertDoesNotExist()
             compose.onNodeWithText("单门课程").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(course.name).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(course.name).performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithText("预览日历导入").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("确认导入").performClick()
