@@ -138,7 +138,7 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
                 }
                 val target=(active.origin+step).coerceIn(0,count-1)
                 // 此动画属于同一个 scrollable 事务，新手势会取消它，不会留下第二层惯性。
-                pager.animateScrollToPage(target,animationSpec=tween(220))
+                pager.animateScrollToPage(target,animationSpec=tween(if(reducedMotion)0 else DolphinMotion.PAGE))
                 val selected=currentModel.selectedDate
                 if(pageOf(selected)!=target)currentModel.selectDate(first.plusWeeks(target.toLong()).plusDays((selected.dayOfWeek.value-1).toLong()).coerceAtMost(LocalDate.of(9999,12,31)))
                 return 0f
@@ -166,7 +166,7 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
         if(requestedWeek!=pager.currentPage || (!browse.isScrollInProgress && abs(pager.currentPageOffsetFraction)>.001f)) {
             browse.stopScroll()
             gesture.active=null
-            if(abs(requestedWeek-pager.currentPage)==1)pager.animateScrollToPage(requestedWeek,animationSpec=tween(220)) else pager.scrollToPage(requestedWeek)
+            if(abs(requestedWeek-pager.currentPage)==1)pager.animateScrollToPage(requestedWeek,animationSpec=tween(if(reducedMotion)0 else DolphinMotion.PAGE)) else pager.scrollToPage(requestedWeek)
         }
     }
     Column {
@@ -223,16 +223,16 @@ internal fun CourseCard(course: Course,schedule: Schedule,onClick: (CourseDetail
         !interactive -> modifier
         onLongClick==null -> tracked.combinedClickable(onClick=select)
         else -> {
-            val interaction=remember { MutableInteractionSource() }
+            val interaction=remember(course.id) { MutableInteractionSource() }
             val pressed by interaction.collectIsPressedAsState()
-            val progress=rememberHoldProgress(pressed)
+            var handled by remember(course.id) { mutableStateOf(false) }
+            LaunchedEffect(pressed) { if(!pressed)handled=false }
             tracked.combinedClickable(
-                interactionSource=interaction,indication=LocalIndication.current,
-                onClick=select,onLongClick=onLongClick,
-            ).coursePressScale(pressed).drawWithContent {
-                drawContent()
-                if(pressed)drawHoldProgress(progress.value,colors.second)
-            }
+                interactionSource=interaction,indication=null,
+                onClick=select,onLongClickLabel="编辑课程",onLongClick={
+                    if(!handled) { handled=true;onLongClick() }
+                },
+            ).coursePressScale(pressed && !handled)
         }
     }
     Surface(cardModifier,shape=shape,color=colors.first,contentColor=colors.second) {

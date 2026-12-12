@@ -33,7 +33,7 @@ internal fun rememberHoldProgress(pressed: Boolean): State<Float> {
 
 @Composable
 internal fun Modifier.coursePressScale(pressed: Boolean): Modifier {
-    val scale=animateFloatAsState(if(pressed).97f else 1f,tween(DolphinMotion.PRESS))
+    val scale=animateFloatAsState(if(pressed).982f else 1f,tween(if(pressed)DolphinMotion.PRESS else DolphinMotion.RELEASE,easing=DolphinMotion.standard))
     return graphicsLayer { scaleX=scale.value;scaleY=scale.value }
 }
 

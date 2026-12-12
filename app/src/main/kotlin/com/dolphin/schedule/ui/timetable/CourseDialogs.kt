@@ -1,6 +1,9 @@
 package com.dolphin.schedule.ui.timetable
 
 import com.dolphin.schedule.ui.navigation.rememberPredictivePageBack
+import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.graphicsLayer
+import com.dolphin.schedule.ui.common.DolphinMotion
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -161,10 +164,14 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
         if(discard)AlertDialog(onDismissRequest={discard=false},title={Text("放弃这次修改？")},text={Text("尚未保存的内容会被丢弃。")},confirmButton={TextButton(onClick={discard=false;model.cancelEdit()}) { Text("放弃修改") }},dismissButton={TextButton(onClick={discard=false}) { Text("继续编辑") }})
     }
     if(plan.inline) {
+        val entrance=remember { Animatable(0f) }
+        LaunchedEffect(entrance) { entrance.animateTo(1f,tween(DolphinMotion.SHEET,easing=DolphinMotion.enter)) }
         Box(Modifier.fillMaxSize().imePadding().testTag("inline-course-editor")) {
-            Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
+            Box(Modifier.matchParentSize().graphicsLayer { alpha=entrance.value }.background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
             Surface(
-                modifier=Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom)).fillMaxWidth().fillMaxHeight(.72f),
+                modifier=Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom)).fillMaxWidth().fillMaxHeight(.83f).graphicsLayer {
+                    translationY=size.height*(1f-entrance.value)
+                },
                 shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),
                 shadowElevation=8.dp,
             ) { editor(Modifier.fillMaxSize()) }

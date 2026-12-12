@@ -7,7 +7,9 @@ internal object DolphinMotion {
     const val FEEDBACK=120
     const val PRESS=100
     const val SELECTION=200
-    const val PAGE=220
+    const val PAGE=280
+    const val RELEASE=160
+    const val SHEET=320
     const val EDIT_LIFT=220
     const val BACK_RESTORE=160
     const val BACK_COMPLETE=180
