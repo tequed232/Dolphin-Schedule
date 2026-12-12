@@ -66,6 +66,9 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     var tab by mutableStateOf(saved.get<String>("tab")?.let { runCatching { MainTab.valueOf(it) }.getOrNull() } ?: MainTab.LIST);private set
     internal var calendarMode by mutableStateOf(saved.get<CalendarMode>("calendarMode") ?: CalendarMode.DAY)
         private set
+    internal var todayRequest by mutableStateOf(0)
+        private set
+    internal fun returnToday() { selectDate(LocalDate.now());todayRequest++ }
     internal var taskEdit by mutableStateOf<DayTask?>(null)
     internal fun showCalendar(mode: CalendarMode) {
         select(MainTab.LIST)

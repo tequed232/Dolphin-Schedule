@@ -72,7 +72,8 @@ class NativeFileImportTest {
         assertEquals(baseline.books,data().books);assertEquals((1..16).filter { it%2==1 },data().schedule.courses.single().weeks)
         assertEquals(baseline.schedule,data().fileImport?.before)
         compose.onNodeWithText("系统日历").assertIsDisplayed().performClick()
-        compose.onNodeWithText("选择目标日历").assertIsDisplayed()
+        compose.onNodeWithText("选择目标日历").assertDoesNotExist()
+        compose.onNodeWithText("整个学期").assertIsDisplayed().assertIsEnabled()
         val imported=(repository.state.value as RepositoryState.Ready).snapshot
         compose.runOnUiThread { model.open(NativePage.FILE_IMPORT) }
         load("课程.csv",csv)

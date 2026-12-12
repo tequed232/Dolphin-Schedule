@@ -35,8 +35,8 @@ import java.time.ZoneId
 import kotlin.math.abs
 
 private fun lunar(date: LocalDate): String {
-    val cal=ChineseCalendar()
-    cal.timeInMillis=date.atTime(12,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val cal=ChineseCalendar(android.icu.util.TimeZone.getTimeZone("Asia/Shanghai"))
+    cal.timeInMillis=date.atTime(12,0).atZone(ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli()
     val day=cal.get(Calendar.DAY_OF_MONTH)
     val month=cal.get(Calendar.MONTH)+1
     val festival=when(date.monthValue*100+date.dayOfMonth) {
@@ -52,6 +52,7 @@ private fun lunar(date: LocalDate): String {
         505 -> return "端午"
         815 -> return "中秋"
     }
+    solarTerm(date)?.let { return it }
     return when(day) {
         1 -> "正二三四五六七八九十冬腊"[month-1]+"月"
         10 -> "初十"
@@ -82,7 +83,7 @@ internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp
             QuickTools(model)
         }
         if(monthly) {
-            LaunchedEffect(index) { if(months.firstVisibleItemIndex!=index)months.scrollToItem(index) }
+            LaunchedEffect(index,model.todayRequest) { months.scrollToItem(index) }
             Row(Modifier.padding(horizontal=8.dp)) { WeekNames.forEach { Box(Modifier.weight(1f),contentAlignment=Alignment.Center) { Text(it,style=MaterialTheme.typography.labelMedium) } } }
             LazyColumn(Modifier.testTag("calendar-months"),state=months,contentPadding=PaddingValues(bottom=clearance)) {
                 items((10000-1900)*12,key={it}) { n ->
@@ -143,16 +144,20 @@ private fun DateCell(day: LocalDate,model: DolphinViewModel,data: AppData,modifi
         }
         val total=courses.size+tasks
         if(month) {
-            val label=when { total==0 -> "";total>1 -> "共${total}项";tasks>0 -> "待办";else -> courses.first().name }
+            val label=when { total==0 -> "";total>1 -> "还有${total}项";tasks>0 -> "待办";else -> courses.first().name }
             Box(Modifier.fillMaxWidth().padding(1.dp).background(if(total==0)Color.Transparent else colors.secondaryContainer,RoundedCornerShape(5.dp)).padding(2.dp),contentAlignment=Alignment.Center) {
-                Text(label,fontSize=10.sp,lineHeight=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=colors.onSecondaryContainer)
+                Text(label,fontSize=9.sp,lineHeight=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=colors.onSecondaryContainer)
             }
         } else Box(Modifier.padding(top=4.dp).size(5.dp).background(if(total>0)colors.secondary else Color.Transparent,CircleShape))
     }
 }
 
 private fun minutes(text: String)=text.takeIf { it.isNotBlank() }?.let { LocalTime.parse(it).toSecondOfDay()/60 }
-private fun Course.times(s: Schedule)=s.periods[start-1].start+" – "+s.periods[end-1].end
+private fun Course.times(s: Schedule): String {
+    val first=s.periods[start-1].start
+    val last=s.periods[end-1].end
+    return if(first.isBlank() || last.isBlank())coursePeriod(this,s) else "$first – $last"
+}
 
 @Composable
 private fun Timeline(data: AppData,model: DolphinViewModel,days: List<LocalDate>,clearance: Dp) {
@@ -280,4 +285,3 @@ private fun Agenda(data: AppData,model: DolphinViewModel,clearance: Dp,tasksOnly
         }
     }
 }
-

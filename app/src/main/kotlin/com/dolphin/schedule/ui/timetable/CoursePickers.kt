@@ -1,6 +1,12 @@
 package com.dolphin.schedule.ui.timetable
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -38,7 +44,18 @@ internal fun PeriodRange(periods: List<Period>,start: Int,end: Int,change: (Int,
         Text("原节次超出当前作息，可保留或重新选择。",color=colors.error)
         TextButton({change(1,1)}) { Text("重新选择") }
     } else if(count>1) {
-        RangeSlider(value=start.toFloat()..end.toFloat(),onValueChange={ range ->
+        val thumb: @Composable (RangeSliderState)->Unit={
+            Box(Modifier.size(22.dp).background(colors.primary,CircleShape).border(2.dp,colors.surface,CircleShape))
+        }
+        RangeSlider(startThumb=thumb,endThumb=thumb,track={
+            Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                val step=size.width/(count-1)
+                fun at(index: Int)=Offset((index-1)*step,center.y)
+                drawLine(colors.outlineVariant,at(1),at(count),5.dp.toPx(),StrokeCap.Round)
+                drawLine(colors.primary,at(start),at(end),5.dp.toPx(),StrokeCap.Round)
+                for(i in 1..count)drawCircle(if(i in start..end)colors.onPrimary else colors.onSurfaceVariant,1.dp.toPx(),at(i))
+            }
+        },value=start.toFloat()..end.toFloat(),onValueChange={ range ->
             val a=range.start.roundToInt().coerceIn(1,count)
             val b=range.endInclusive.roundToInt().coerceIn(a,count)
             if(a!=start || b!=end) {
@@ -63,7 +80,7 @@ internal fun WeekPicker(weeks: List<Int>,total: Int,apply: (List<Int>)->Unit) {
             Text("上课周次",fontWeight=FontWeight.Medium)
             Spacer(Modifier.width(16.dp))
             Text(summary,Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.primary)
-            Text("自定义 ›",color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("更改 ›",color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -88,7 +105,7 @@ internal fun WeekPicker(weeks: List<Int>,total: Int,apply: (List<Int>)->Unit) {
                     TextButton({draft=intArrayOf()}) { Text("清空") }
                 }
                 Text(compactWeeks(selected.toList()).ifBlank { "请选择上课周次" },maxLines=2,overflow=TextOverflow.Ellipsis)
-                LazyVerticalGrid(GridCells.Adaptive(46.dp),Modifier.heightIn(max=320.dp).padding(top=8.dp),
+                LazyVerticalGrid(GridCells.Adaptive(48.dp),Modifier.heightIn(max=320.dp).padding(top=8.dp),
                     horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     items(maxOf(total,weeks.maxOrNull() ?: 0)) { index ->
                         val n=index+1

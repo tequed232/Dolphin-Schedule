@@ -172,9 +172,98 @@ class NativeHomeStyleTest {
         compose.onNodeWithTag("saved-background").assertDoesNotExist()
     }
 
+    @Test fun interruptedNavigationAndRepeatedHoldsKeepOneEditor() {
+        compose.mainClock.autoAdvance=false
+        try {
+            repeat(20) { i ->
+                compose.runOnIdle { model.select(if(i%2==0)MainTab.GRID else MainTab.LIST) }
+                compose.mainClock.advanceTimeBy(32)
+            }
+            compose.mainClock.advanceTimeBy(400)
+        } finally { compose.mainClock.autoAdvance=true }
+        val card=compose.onNode(hasText("大学英语（一）") and hasAnyAncestor(hasTestTag("timetable-board")))
+        card.performScrollTo()
+        repeat(3) {
+            card.performTouchInput { longClick() }
+            compose.onAllNodesWithTag("inline-course-editor").assertCountEquals(1)
+            compose.onNodeWithText("取消").performClick()
+            compose.runOnIdle { assertNull(model.edit);assertNull(model.detailId);assertEquals(date,model.selectedDate) }
+        }
+        card.performClick()
+        compose.runOnIdle { assertEquals("style-english",model.detailId) }
+    }
+
+    @Test fun sliderAllowsASingleLesson() {
+        compose.runOnIdle {
+            val data=(repository.state.value as RepositoryState.Ready).snapshot.data
+            model.startEdit(data,data.schedule.courses.first(),inline=true)
+        }
+        compose.onNodeWithTag("course-range").performScrollTo().performTouchInput {
+            swipe(Offset(width*.12f,center.y),Offset(1f,center.y),400)
+        }
+        compose.onNode(hasText("08:45") and hasAnyAncestor(hasTestTag("inline-course-editor"))).assertIsDisplayed()
+        compose.onNodeWithText("保存").performClick()
+        compose.waitUntil(5000) { model.edit==null }
+        val saved=(repository.state.value as RepositoryState.Ready).snapshot.data.schedule.courses.single { it.id=="style-english" }
+        assertEquals(1,saved.start)
+        assertEquals(1,saved.end)
+    }
+
+    @Test fun calendarModesKeepSelectionAndRestoreAgenda() {
+        compose.onNodeWithContentDescription("列表").performClick()
+        compose.onNodeWithText("日程列表").performClick()
+        compose.onNodeWithText("大学英语（一）").assertIsDisplayed()
+        saveScreen("agenda.png")
+        listOf(CalendarMode.WEEK,CalendarMode.TIME,CalendarMode.MONTH).forEach { mode ->
+            compose.onNodeWithContentDescription("列表").performClick()
+            compose.onNodeWithText(mode.title).performClick()
+            compose.runOnIdle { assertEquals(mode,model.calendarMode);assertEquals(date,model.selectedDate) }
+            saveScreen(mode.name+".png")
+        }
+        compose.onNodeWithContentDescription("待办").performClick()
+        compose.onNodeWithContentDescription("添加待办").performClick()
+        compose.onNodeWithText("待办内容").performTextInput("整理讲义")
+        compose.onNodeWithText("完成").performClick()
+        compose.waitUntil(5000) { model.taskEdit==null }
+        compose.onNodeWithText("整理讲义").assertIsDisplayed()
+        compose.onNodeWithContentDescription("列表").performClick()
+        compose.runOnIdle { assertEquals(CalendarMode.MONTH,model.calendarMode);assertEquals(date,model.selectedDate) }
+    }
+
+    @Test fun rangeAndCustomWeeksSaveThenReopen() {
+        compose.runOnIdle { model.startEdit((repository.state.value as RepositoryState.Ready).snapshot.data,
+            (repository.state.value as RepositoryState.Ready).snapshot.data.schedule.courses.first(),inline=true) }
+        compose.onNodeWithTag("course-range").performScrollTo()
+        saveScreen("editor.png")
+        compose.onNodeWithTag("course-range").performTouchInput { swipe(Offset(width*.115f,center.y),Offset(width*.43f,center.y),400) }
+        compose.onNodeWithText("上课周次").performScrollTo().performClick()
+        compose.onNodeWithText("自定义").performClick()
+        compose.onNodeWithText("清空").performClick()
+        listOf(1,3,4).forEach { compose.onNodeWithContentDescription("第 $it 周").performClick() }
+        saveScreen("weeks.png")
+        compose.onNodeWithText("确认").performClick()
+        compose.onNodeWithText("1;3-4").assertIsDisplayed()
+        compose.onNodeWithText("保存").performClick()
+        compose.onNodeWithText("仍然保存").performClick()
+        compose.waitUntil(5000) { model.edit==null }
+        compose.runOnIdle {
+            val data=(repository.state.value as RepositoryState.Ready).snapshot.data
+            val course=data.schedule.courses.single { it.id=="style-english" }
+            assertEquals(listOf(1,3,4),course.weeks)
+            assertTrue(course.end>2)
+            model.startEdit(data,course,inline=true)
+        }
+        compose.onNodeWithText("上课周次").performScrollTo().performClick()
+        compose.onNodeWithText("自定义").performClick()
+        compose.onNodeWithContentDescription("第 3 周").assertIsSelected()
+        compose.onNodeWithText("全选").performClick()
+        compose.onNode(hasText("取消") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("1;3-4").assertIsDisplayed()
+    }
+
     private fun saveScreen(name: String) {
         compose.mainClock.advanceTimeBy(800);compose.waitForIdle();android.os.SystemClock.sleep(300)
-        val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
+        val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
     }
 }

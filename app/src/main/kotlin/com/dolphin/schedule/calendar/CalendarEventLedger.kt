@@ -17,6 +17,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class CalendarTarget(val id: Long,val name: String,val account: String,val accountType: String,val internalName: String="",val writable: Boolean=true)
+internal fun resolveCalendar(
+    account: String,
+    read: ()->List<CalendarTarget>,
+    create: (String)->Unit,
+): CalendarTarget {
+    val name="dolphin_schedule"
+    fun owned(target: CalendarTarget)=target.accountType==CalendarContract.ACCOUNT_TYPE_LOCAL &&
+        target.account==account && target.internalName==name
+    var calendars=read()
+    calendars.firstOrNull { owned(it) && it.writable }?.let { return it }
+    if(calendars.none(::owned)) {
+        create(name)
+        calendars=read()
+        calendars.firstOrNull { owned(it) && it.writable }?.let { return it }
+    }
+    return calendars.filter { it.writable && it.accountType==CalendarContract.ACCOUNT_TYPE_LOCAL }.minByOrNull { it.id }
+        ?: error("无法创建专用日历，也没有可写的本地日历。请在系统日历中启用本地账户后重试。")
+}
+
 internal data class CalendarImportResult(val inserted: Int,val existing: Int)
 internal data class CalendarEventRow(val id: Long,val marker: String,val values: List<String?>) {
     val title get()=values[0].orEmpty()
@@ -37,11 +56,7 @@ internal class CalendarEventLedger(private val context: Context) {
     fun resolveTarget(): CalendarTarget = synchronized(writeLock) {
         val account=context.packageName
         val local=CalendarContract.ACCOUNT_TYPE_LOCAL
-        val name="dolphin_schedule"
-        fun owned(target: CalendarTarget)=target.accountType==local && target.account==account && target.internalName==name
-        var calendars=availableCalendars()
-        calendars.firstOrNull { owned(it) && it.writable }?.let { return@synchronized it }
-        if(calendars.none(::owned)) {
+        resolveCalendar(account,::availableCalendars) { name ->
             val uri=Calendars.CONTENT_URI.buildUpon()
                 .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER,"true")
                 .appendQueryParameter(Calendars.ACCOUNT_NAME,account)
@@ -62,11 +77,7 @@ internal class CalendarEventLedger(private val context: Context) {
             catch(failure: RuntimeException) {
                 if(context.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR)!=android.content.pm.PackageManager.PERMISSION_GRANTED)throw failure
             }
-            calendars=availableCalendars()
-            calendars.firstOrNull { owned(it) && it.writable }?.let { return@synchronized it }
         }
-        calendars.filter { it.writable && it.accountType==local }.minByOrNull { it.id }
-            ?: error("无法创建专用日历，也没有可写的本地日历。请在系统日历中启用本地账户后重试。")
     }
 
     private fun availableCalendars(): List<CalendarTarget> {
@@ -213,7 +224,11 @@ internal class CalendarEventLedger(private val context: Context) {
             }
             check(journal.commit()) { "无法保存待处理的日历操作" }
             val operations=ArrayList(batch.map { (original,replacement) -> mutation(target,original,replacement) })
-            resolver.applyBatch(CalendarContract.AUTHORITY,operations)
+            try { resolver.applyBatch(CalendarContract.AUTHORITY,operations) }
+            catch(e: Exception) {
+                if(e is SecurityException)throw e
+                throw IllegalStateException("已处理 $processed 个事件。请重新预览后重试。",e)
+            }
             val finished=storage.edit()
             batch.zip(records).forEach { (change,key) ->
                 val replacement=change.replacement

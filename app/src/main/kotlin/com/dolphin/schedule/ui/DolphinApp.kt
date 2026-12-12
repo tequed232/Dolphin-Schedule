@@ -170,14 +170,14 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                 else if(model.tab==MainTab.LIST || model.tab==MainTab.GRID)CalendarDock(model,value,performance.reduced)
                                 else CapsuleNavigation(model.tab,{ if(!layoutEditing)model.select(it) },Modifier.fillMaxWidth(),reduced=performance.reduced)
                             }
-                            if(!welcome && page==null && !keyboard && model.tab in listOf(MainTab.LIST,MainTab.GRID) && value.settings.showNavigation && model.layout.selectedId==null) {
+                            if(!welcome && page==null && !keyboard && model.tab in listOf(MainTab.LIST,MainTab.GRID) && (model.tab==MainTab.GRID || model.calendarMode !in listOf(CalendarMode.MONTH,CalendarMode.TASKS)) && value.settings.showNavigation && model.layout.selectedId==null) {
                                 val now=rememberTimetableNow()
                                 homeCourse(value.schedule,model.selectedDate,now)?.let { next ->
                                     SmallFloatingActionButton(onClick={model.navigate(next.course)},modifier=Modifier.align(Alignment.BottomEnd).padding(end=20.dp,bottom=80.dp+safeBottom).semantics { contentDescription="导航课程" },containerColor=MaterialTheme.colorScheme.primaryContainer) { HomeSymbol(HomeIcon.NAVIGATE) }
                                 }
                             }
-                            if(!welcome && page==null && !keyboard && model.tab==MainTab.LIST && model.selectedDate!=java.time.LocalDate.now()) {
-                                SmallFloatingActionButton(onClick={model.selectDate(java.time.LocalDate.now())},modifier=Modifier.align(Alignment.BottomStart).padding(start=20.dp,bottom=82.dp+safeBottom),containerColor=MaterialTheme.colorScheme.surfaceContainerHigh) { Text("今",color=MaterialTheme.colorScheme.secondary) }
+                            if(!welcome && page==null && !keyboard && model.tab==MainTab.LIST && (model.selectedDate!=java.time.LocalDate.now() || model.calendarMode==CalendarMode.MONTH)) {
+                                SmallFloatingActionButton(onClick=model::returnToday,modifier=Modifier.align(Alignment.BottomStart).padding(start=20.dp,bottom=82.dp+safeBottom),containerColor=MaterialTheme.colorScheme.surfaceContainerHigh) { Text("今",color=MaterialTheme.colorScheme.secondary) }
                             }
                             model.taskEdit?.let { TaskDialog(it,model) }
                             model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let {

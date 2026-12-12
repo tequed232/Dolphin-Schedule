@@ -69,7 +69,7 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             item {
                 val week=weekOf(date,data.schedule.term.startDate)
                 FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Text("下一站，知识的海洋。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("当日安排",style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold)
                     Text("${data.schedule.term.name} · "+if(week in 1..data.schedule.term.weeks)"第 $week 周" else "学期外",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -84,7 +84,6 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
                     }
                     Text("日课表",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                 }
-                Text("点选课程查看详情",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             } }
             item { Column(Modifier.graphicsLayer {
                 translationX=18.dp.toPx()*dayOffset.value
@@ -95,7 +94,7 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             if(courses.isEmpty())Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("今天的时间，由你安排",style=MaterialTheme.typography.titleMedium)
-                    Text("长按空白节次或点击右上角，添加一门课程。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("长按空白节次或点右下角的加号添加课程。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick={model.open(NativePage.IMPORT)}) { Text("导入课表") }
                 }
             }
@@ -246,7 +245,10 @@ internal fun CourseCard(course: Course,schedule: Schedule,onClick: (CourseDetail
         }
     }
     Surface(cardModifier,shape=shape,color=colors.first,contentColor=colors.second) {
-        Column(Modifier.padding(contentPadding),verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 6.dp)) {
+        Column(Modifier.drawWithContent {
+            drawContent()
+            if(!compact)drawLine(colors.second,androidx.compose.ui.geometry.Offset(7.dp.toPx(),14.dp.toPx()),androidx.compose.ui.geometry.Offset(7.dp.toPx(),size.height-14.dp.toPx()),3.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
+        }.padding(contentPadding),verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 6.dp)) {
             Text(course.name,fontWeight=FontWeight.SemiBold,style=if(compact)MaterialTheme.typography.labelLarge.copy(fontSize=12.sp,lineHeight=17.sp) else MaterialTheme.typography.titleMedium,maxLines=if(compact)3 else 2,overflow=TextOverflow.Ellipsis)
             if(course.room.isNotBlank())Text(course.room,style=if(compact)MaterialTheme.typography.bodySmall.copy(fontSize=10.sp,lineHeight=14.sp) else MaterialTheme.typography.bodySmall,maxLines=if(compact)3 else 1,overflow=TextOverflow.Ellipsis)
             if(compact)Spacer(Modifier.weight(1f))

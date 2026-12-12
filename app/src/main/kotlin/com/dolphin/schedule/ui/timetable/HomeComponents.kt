@@ -128,7 +128,8 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
                                 Text(WeekNames[day.dayOfWeek.value-1],style=MaterialTheme.typography.bodySmall)
                                 Text(day.dayOfMonth.toString().padStart(2,'0'),fontSize=22.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,color=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                                 val todayDot=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-                                Canvas(Modifier.size(4.dp)) { if(coursesOn(data.schedule,day).isNotEmpty())drawCircle(todayDot) }
+                                val hasCourse=remember(data.schedule,day) { coursesOn(data.schedule,day).isNotEmpty() }
+                                Canvas(Modifier.size(4.dp)) { if(hasCourse)drawCircle(todayDot) }
                             }
                         }
                     }
