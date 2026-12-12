@@ -47,7 +47,6 @@ import com.dolphin.schedule.ui.settings.NativeSettingsScreen
 import com.dolphin.schedule.ui.support.NativeWelcomeScreen
 import com.dolphin.schedule.ui.timetable.CalendarDock
 import com.dolphin.schedule.ui.timetable.CalendarContent
-import com.dolphin.schedule.ui.timetable.TaskDialog
 import com.dolphin.schedule.ui.timetable.CourseDetails
 import com.dolphin.schedule.ui.timetable.CourseEditor
 import com.dolphin.schedule.ui.timetable.HomeIcon
@@ -172,13 +171,12 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                 if(editing)LayoutEditToolbar(model.layout,model::editLayoutFields)
                                 else CalendarDock(model,performance.reduced)
                             }
-                            if(!welcome && page==null && !keyboard && model.tab in listOf(MainTab.LIST,MainTab.GRID) && (model.tab==MainTab.GRID || model.calendarMode !in listOf(CalendarMode.MONTH,CalendarMode.TASKS)) && value.settings.showNavigation && model.layout.selectedId==null) {
+                            if(!welcome && page==null && !keyboard && model.tab in listOf(MainTab.LIST,MainTab.GRID) && value.settings.showNavigation && model.layout.selectedId==null) {
                                 val now=rememberTimetableNow()
                                 homeCourse(value.schedule,model.selectedDate,now)?.let { next ->
                                     SmallFloatingActionButton(onClick={model.navigate(next.course)},modifier=Modifier.align(Alignment.BottomEnd).padding(end=20.dp,bottom=80.dp+safeBottom).semantics { contentDescription="导航课程" },containerColor=MaterialTheme.colorScheme.primaryContainer) { HomeSymbol(HomeIcon.NAVIGATE) }
                                 }
                             }
-                            model.taskEdit?.let { TaskDialog(it,model) }
                             model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let {
                                 key(id) { CourseDetails(it,value,model,performance.reduced) }
                             } }
@@ -239,7 +237,7 @@ private fun DestinationContent(
     val clearance = (if(model.tab==MainTab.SETTINGS || model.tab==MainTab.SEARCH || model.tab==MainTab.OVERVIEW)76.dp else 128.dp) + safeBottom
     savedTabs.SaveableStateProvider(if(model.tab==MainTab.LIST || model.tab==MainTab.GRID)model.calendarMode.name else model.tab) {
         when (model.tab) {
-            MainTab.LIST -> if(model.calendarMode==CalendarMode.DAY)NativeDayScreen(data,model,clearance) else CalendarContent(data,model,clearance)
+            MainTab.LIST -> NativeDayScreen(data,model,clearance)
             MainTab.GRID -> if(model.calendarMode==CalendarMode.GRID)NativeWeekScreen(data, model, clearance, reducedMotion = reduced) else CalendarContent(data,model,clearance)
             MainTab.OVERVIEW -> CalendarContent(data,model,clearance)
             MainTab.SEARCH -> NativeSearchScreen(data, model, if (keyboard) 0.dp else clearance)

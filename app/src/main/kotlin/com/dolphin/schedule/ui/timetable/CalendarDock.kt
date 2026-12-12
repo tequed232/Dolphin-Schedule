@@ -24,11 +24,9 @@ internal fun ViewPicker(model: DolphinViewModel,enabled: Boolean=true) {
     var open by remember { mutableStateOf(false) }
     val current=model.calendarMode
     val label=when(current) {
-        CalendarMode.DAY,CalendarMode.GRID -> "按节次"
-        CalendarMode.TIME,CalendarMode.WEEK -> "按时间"
-        CalendarMode.AGENDA -> "按日程"
-        CalendarMode.TASKS -> "待办"
-        CalendarMode.MONTH -> return
+        CalendarMode.GRID -> "按节次"
+        CalendarMode.WEEK -> "按时间"
+        else -> return
     }
     Box {
         TextButton(onClick={open=true},enabled=enabled,contentPadding=PaddingValues(horizontal=4.dp),
@@ -47,33 +45,12 @@ internal fun ViewPicker(model: DolphinViewModel,enabled: Boolean=true) {
 
 @Composable
 internal fun QuickTools(data: AppData,model: DolphinViewModel,enabled: Boolean=true) {
-    val tasks=model.tab==MainTab.LIST && model.calendarMode==CalendarMode.TASKS
     IconButton(onClick={model.select(MainTab.SEARCH)},enabled=enabled,modifier=Modifier.semantics { contentDescription="搜索" }) {
         com.dolphin.schedule.ui.navigation.TabSymbol(MainTab.SEARCH,Modifier.size(23.dp))
     }
     FilledIconButton(onClick={
-        if(tasks)model.taskEdit=DayTask(date=model.selectedDate.toString(),title="")
-        else model.startEdit(data,inline=true)
-    },enabled=enabled,modifier=Modifier.semantics { contentDescription=if(tasks)"添加待办" else "添加课程" }) {
+        model.startEdit(data,inline=true)
+    },enabled=enabled,modifier=Modifier.semantics { contentDescription="添加课程" }) {
         HomeSymbol(HomeIcon.ADD)
     }
-}
-
-@Composable
-internal fun TaskDialog(task: DayTask,model: DolphinViewModel) {
-    var title by androidx.compose.runtime.saveable.rememberSaveable(task.id) { mutableStateOf(task.title) }
-    var deleting by remember { mutableStateOf(false) }
-    fun close() { if(!model.busy)model.taskEdit=null }
-    AlertDialog(onDismissRequest=::close,title={Text(if(deleting)"删除这条待办？" else "待办 · "+task.date)},text={
-        if(deleting)Text(task.title) else Column {
-            OutlinedTextField(title,{title=it.take(300)},label={Text("待办内容")})
-            if(task.title.isNotEmpty())TextButton({deleting=true}) { Text("删除",color=MaterialTheme.colorScheme.error) }
-        }
-    },confirmButton={TextButton({
-        model.change(after=::close) { data ->
-            val others=data.tasks.filterNot { it.id==task.id }
-            data.copy(tasks=if(deleting)others else others+task.copy(title=title.trim()))
-        }
-    },enabled=!model.busy && (deleting || title.isNotBlank())) { Text(if(deleting)"确认删除" else "完成") }},
-        dismissButton={TextButton(::close) { Text("取消") }})
 }

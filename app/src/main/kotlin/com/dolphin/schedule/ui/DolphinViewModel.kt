@@ -55,8 +55,7 @@ internal data class AppNotice(val text: String,val calendarAction: Boolean=false
 private data class CourseDetailRequest(val id: String, val origin: CourseDetailOrigin? = null)
 
 internal enum class CalendarMode(val title: String,val owner: MainTab) {
-    DAY("日课表",MainTab.LIST), AGENDA("日程列表",MainTab.LIST), TIME("日时间轴",MainTab.LIST),
-    TASKS("待办",MainTab.LIST), GRID("周课表",MainTab.GRID), WEEK("周时间轴",MainTab.GRID),
+    DAY("日课表",MainTab.LIST), GRID("周课表",MainTab.GRID), WEEK("周时间轴",MainTab.GRID),
     MONTH("月历",MainTab.OVERVIEW)
 }
 
@@ -68,21 +67,18 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     internal val messages=mutableMessages.asSharedFlow()
     var selectedDate by mutableStateOf(saved.get<String>("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now());private set
     var tab by mutableStateOf(saved.get<String>("tab")?.let { runCatching { MainTab.valueOf(it) }.getOrNull() } ?: MainTab.LIST);private set
-    private var listMode by mutableStateOf(saved.get<CalendarMode>("listMode") ?: CalendarMode.DAY)
     private var gridMode by mutableStateOf(saved.get<CalendarMode>("gridMode") ?: CalendarMode.GRID)
     internal val calendarMode: CalendarMode
         get()=when(tab) {
             MainTab.GRID -> gridMode
             MainTab.OVERVIEW -> CalendarMode.MONTH
-            else -> listMode
+            else -> CalendarMode.DAY
         }
     internal var todayRequest by mutableStateOf(0)
         private set
     internal fun returnToday() { selectDate(LocalDate.now());todayRequest++ }
-    internal var taskEdit by mutableStateOf<DayTask?>(null)
     internal fun showCalendar(mode: CalendarMode) {
         when(mode.owner) {
-            MainTab.LIST -> { listMode=mode; saved["listMode"]=mode }
             MainTab.GRID -> { gridMode=mode; saved["gridMode"]=mode }
             else -> Unit
         }

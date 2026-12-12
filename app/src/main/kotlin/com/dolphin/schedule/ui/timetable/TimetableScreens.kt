@@ -33,12 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dolphin.schedule.R
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.DolphinViewModel
 import com.dolphin.schedule.ui.NativePage
 import com.dolphin.schedule.ui.common.DolphinMotion
-import com.dolphin.schedule.ui.common.DolphinSymbol
 import java.time.*
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -58,31 +56,12 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
         if(dayOffset.value==0f)dayOffset.snapTo(direction)
         dayOffset.animateTo(0f,tween(DolphinMotion.PAGE,easing=DolphinMotion.enter))
     }
-    val now by produceState(LocalDateTime.now()) { while(true) { kotlinx.coroutines.delay(30_000);value=LocalDateTime.now() } }
-    val next=homeCourse(data.schedule,date,now)
+    val now=rememberTimetableNow()
     Column {
         LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=12.dp,bottom=20.dp+bottomClearance),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item { HomeHeader(data,model,false) }
             item { HomeDateStrip(data,model) }
-            item {
-                val week=weekOf(date,data.schedule.term.startDate)
-                FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Text("当日安排",style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold)
-                    Text("${data.schedule.term.name} · "+if(week in 1..data.schedule.term.weeks)"第 $week 周" else "学期外",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if(next!=null)item { NextCourseCard(next,data,model) }
-            else if(courses.isNotEmpty())item { Text(if(date==now.toLocalDate())"今天的课程已结束，辛苦啦。" else "点选课程，查看教材、教室与上课周次。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { Column(Modifier.padding(top=8.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Surface(shape=ContinuousCornerShape(8.dp),color=MaterialTheme.colorScheme.primaryContainer) {
-                        Box(Modifier.size(30.dp),contentAlignment=Alignment.Center) {
-                            DolphinSymbol(R.drawable.ms_event_note,Modifier.size(18.dp),MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                    }
-                    Text("日课表",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-                }
-            } }
+            item { DaySummary(date,now,courses,data) }
             item { Column(Modifier.graphicsLayer {
                 translationX=18.dp.toPx()*dayOffset.value
                 alpha=1f-.1f*abs(dayOffset.value)
@@ -91,14 +70,14 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             },verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(courses.isEmpty())Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("今天的时间，由你安排",style=MaterialTheme.typography.titleMedium)
-                    Text("长按空白节次或点右上角的加号添加课程。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("这一天没有课程",style=MaterialTheme.typography.titleMedium)
+                    Text("点右上角的加号添加课程。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick={model.open(NativePage.IMPORT)}) { Text("导入课表") }
                 }
             }
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                TimetableBoard(data,model,listOf(date),maxWidth-72.dp,compact=false)
-            }
+            courses.forEach { course -> key(date,course.id) {
+                DayCourseRow(course,date,data,model)
+            } }
             } }
             val other=data.schedule.courses.filter { it.specificDate==null && it.day==date.dayOfWeek.value && it !in courses }
             if(other.isNotEmpty())item {

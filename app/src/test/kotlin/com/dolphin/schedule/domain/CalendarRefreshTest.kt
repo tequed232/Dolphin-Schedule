@@ -36,10 +36,12 @@ class CalendarRefreshTest {
         assertEquals(dedicated,resolve())
     }
 
-    @Test fun taskBackupPreservesDoneAndOldBackupsStartEmpty() {
-        val data=AppData(tasks=listOf(DayTask(date="2026-12-12",title="整理讲义",done=true)))
-        assertEquals(data.tasks,AppDataCodec.decode(AppDataCodec.encode(data,false)).tasks)
-        assertTrue(AppDataCodec.decode(AppDataCodec.encode(AppData())).tasks.isEmpty())
+    @Test fun legacyBackupRoundTrip() {
+        val raw=AppDataCodec.encode(AppData())
+        val old=AppDataCodec.parseObject(raw).put("tasks",org.json.JSONArray("""[{"title":"整理讲义","done":true}]"""))
+        val copy=AppDataCodec.encode(AppDataCodec.decode(old.toString()),false)
+        assertEquals(old.getJSONArray("tasks").toString(),AppDataCodec.parseObject(copy).getJSONArray("tasks").toString())
+        assertFalse(AppDataCodec.parseObject(raw).has("tasks"))
     }
 
     @Test fun winterTermsAndAdjacentDays() {

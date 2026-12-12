@@ -45,15 +45,9 @@ internal fun rememberTimetableNow(): LocalDateTime {
 
 /** 空白格只用一次 Canvas 绘制，课程保留独立点击语义，减少切换时的布局与手势节点。 */
 @Composable
-internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<LocalDate>,columnWidth: Dp,horizontal: ScrollState?=null,vertical: ScrollState?=null,compact: Boolean=true,horizontalGesturesEnabled: Boolean=true,reducedMotion: Boolean=false) {
+internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<LocalDate>,columnWidth: Dp,horizontal: ScrollState?=null,vertical: ScrollState?=null,horizontalGesturesEnabled: Boolean=true,reducedMotion: Boolean=false) {
     val drag=remember { BoardDragState() }
-    val rows=remember(data.schedule,days,compact) {
-        val base=displayTimetableRows(data.schedule)
-        if(compact)base else {
-            val singles=days.flatMap { coursesOn(data.schedule,it) }.filter { it.start==it.end }.map { it.start-1 }.toSet()
-            base.mapIndexed { index,row -> if(index in singles)row.copy(lesson=maxOf(row.lesson,144f)) else row }
-        }
-    }
+    val rows=remember(data.schedule) { displayTimetableRows(data.schedule) }
     val height=remember(rows) { rows.sumOf { it.height.toDouble() }.toFloat() }
     val top=remember(rows) { var y=0f;rows.map { row -> y.also { y+=row.height } } }
     val now=rememberTimetableNow()
@@ -80,7 +74,7 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
     }
     Box(Modifier.fillMaxWidth().height(height.dp).onGloballyPositioned { drag.viewport=it.boundsInWindow() }.testTag("timetable-board")) {
         Row {
-            Column(Modifier.width(if(compact)52.dp else 60.dp)) { visible.forEach { index ->
+            Column(Modifier.width(52.dp)) { visible.forEach { index ->
                 val period=data.schedule.periods[index]
                 Surface(onClick={model.openPeriod(data.schedule,index)},enabled=model.layout.selectedId==null,modifier=Modifier.height(rows[index].lesson.dp).fillMaxWidth().padding(2.dp).testTag("period-$index"),shape=ContinuousCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) {
                     Column(Modifier.padding(top=12.dp).semantics { contentDescription="编辑第${periodLabel(period,index)}节时间" },horizontalAlignment=Alignment.CenterHorizontally) {
@@ -90,9 +84,9 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
                 }
                 Spacer(Modifier.height(rows[index].gap.dp))
             } }
-            if(!compact)Spacer(Modifier.width(12.dp))
+
             Row(if(horizontal!=null)Modifier.horizontalScroll(horizontal,enabled=horizontalGesturesEnabled) else Modifier) { days.forEach { date ->
-                val draft=model.layout.draft?.takeIf { compact && firstMonday(it.date.toString())==firstMonday(date.toString()) }
+                val draft=model.layout.draft?.takeIf { firstMonday(it.date.toString())==firstMonday(date.toString()) }
                 val placement=model.layout.placement?.takeIf { draft!=null && it.day==date.dayOfWeek.value }
                 val placed=remember(data.schedule,date,draft?.seed?.id,placement) {
                     positionCourses(coursesOn(data.schedule,date).filterNot { it.id==draft?.seed?.id }+listOfNotNull(placement))
@@ -115,12 +109,7 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
                             onLongPress={ point ->
                                 holdPoint=null
                                 periodAt(point)?.let {
-                                    if(compact) {
-                                        if(model.layout.startTemporary(data.schedule,date,it+1))haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    } else {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        model.startEdit(data,temporary=true,start=it+1,day=date,inline=true)
-                                    }
+                                    if(model.layout.startTemporary(data.schedule,date,it+1))haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 }
                             },
                         )
@@ -142,8 +131,8 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
                         val width=columnWidth/placedCourse.lanes
                         val x=width*placedCourse.lane+columnWidth*(preview.day-date.dayOfWeek.value)
                         val card=Modifier.offset(x=x,y=top[preview.start-1].dp).width(width).height(span.dp).padding(2.dp)
-                        if(compact)LayoutCourse(course,data.schedule,date,rows,with(density) { columnWidth.toPx() },model,drag,card,reducedMotion)
-                        else CourseCard(course,data.schedule,{origin -> model.show(course,date,origin)},card,compact=false,onLongClick={model.startEdit(data,course,day=date,inline=true)})
+                        LayoutCourse(course,data.schedule,date,rows,with(density) { columnWidth.toPx() },model,drag,card,reducedMotion)
+
                     } }
                 }
             } }

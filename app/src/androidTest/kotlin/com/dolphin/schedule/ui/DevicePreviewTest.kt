@@ -174,7 +174,7 @@ class DevicePreviewTest {
             lateinit var model: DolphinViewModel
             fun main(action: ()->Unit)=scenario.onActivity { action() }
             scenario.onActivity { model=ViewModelProvider(it)[DolphinViewModel::class.java];model.select(MainTab.LIST);it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-            await("主页未出现") { find("切换视图")!=null }
+            await("主页未出现") { find("添加课程")!=null }
             capture("real-native-home.png")
             click("平铺")
             val date=model.selectedDate

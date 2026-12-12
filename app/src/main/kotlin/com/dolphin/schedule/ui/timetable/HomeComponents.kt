@@ -13,8 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -52,17 +50,17 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
                                 contentDescription=null,
                                 modifier=Modifier.size(28.dp).clip(ContinuousCornerShape(8.dp)),
                             )
-                            Text(if(weekly)(if(week in 1..data.schedule.term.weeks)"第 $week 周" else "学期外")+" ${WeekNames[date.dayOfWeek.value-1]}" else date.format(DateTimeFormatter.ofPattern("M月d日")),fontSize=if(weekly)20.sp else 30.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            Text(if(weekly)(if(week in 1..data.schedule.term.weeks)"第 $week 周" else "学期外")+" ${WeekNames[date.dayOfWeek.value-1]}" else "日课表",fontSize=if(weekly)20.sp else 30.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                         }
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Text(if(weekly)date.format(DateTimeFormatter.ofPattern("yyyy/M/d")) else "星期${"一二三四五六日"[date.dayOfWeek.value-1]} · ${coursesOn(data.schedule,date).size} 门课程",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                        if(weekly)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Text(date.format(DateTimeFormatter.ofPattern("yyyy/M/d")),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
                             HomeSymbol(HomeIcon.NEXT,Modifier.size(14.dp).rotate(90f),colors.onSurfaceVariant)
                         }
                     }
                 }
                 QuickTools(data,model,browsingEnabled)
             }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            if(weekly)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 ViewPicker(model,browsingEnabled)
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick={model.moveDate(-7)},enabled=browsingEnabled,modifier=Modifier.semantics { contentDescription="上一周" }) { HomeSymbol(HomeIcon.BACK) }
@@ -101,8 +99,12 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
         }
     }
     Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth().testTag("home-date-panel")) {
-        Column(Modifier.padding(horizontal=6.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Text("${date.year} 年 ${date.monthValue} 月",Modifier.padding(start=8.dp),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
+        Column(Modifier.padding(horizontal=6.dp,vertical=6.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("${date.year} 年 ${date.monthValue} 月",Modifier.weight(1f).padding(start=8.dp),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
+                IconButton(onClick={model.moveDate(-7)},modifier=Modifier.semantics { contentDescription="上一周" }) { HomeSymbol(HomeIcon.BACK) }
+                IconButton(onClick={model.moveDate(7)},modifier=Modifier.semantics { contentDescription="下一周" }) { HomeSymbol(HomeIcon.NEXT) }
+            }
             HorizontalPager(pager,Modifier.fillMaxWidth().testTag("home-date-strip")) { page ->
                 Row(Modifier.fillMaxWidth()) {
                     repeat(columns) { column ->
@@ -136,32 +138,6 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun NextCourseCard(value: HomeCourse,data: AppData,model: DolphinViewModel) {
-    val c=value.course
-    val color=MaterialTheme.colorScheme.primaryContainer
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    Surface(
-        onClick={model.show(c,null,coordinates.courseDetailOrigin(color,24.dp))},
-        shape=ContinuousCornerShape(24.dp),
-        color=color,
-        modifier=Modifier.fillMaxWidth().onGloballyPositioned { coordinates=it }.testTag("home-next-course"),
-    ) {
-        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            Surface(shape=ContinuousCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.primary) { Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) { HomeSymbol(HomeIcon.CLOCK) } }
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                Text(value.title,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelMedium)
-                Text(c.name,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface,maxLines=2,overflow=TextOverflow.Ellipsis)
-                Text(c.room.ifBlank { "教室待填写" },style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
-            }
-            Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                if(data.settings.showTimes)Text(data.schedule.periods[c.start-1].start,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onPrimaryContainer)
-                Text("查看详情",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
     }

@@ -69,7 +69,7 @@ class NativeHomeStyleTest {
 
     @Test fun originalHomeSectionsKeepActionsAndDateState() {
         compose.onNodeWithTag("home-date-panel").assertIsDisplayed()
-        compose.onNodeWithTag("home-next-course").assertIsDisplayed().performClick()
+        compose.onNodeWithText("大学英语（一）").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { compose.onNodeWithText("编辑课程").isDisplayed() }
         compose.onNodeWithText("编辑课程").assertIsDisplayed()
         compose.runOnIdle {
@@ -78,7 +78,7 @@ class NativeHomeStyleTest {
         }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitUntil(5_000) { model.detailId == null }
-        compose.onNodeWithTag("home-next-course").assertIsDisplayed()
+        compose.onNodeWithText("大学英语（一）").assertIsDisplayed()
         compose.runOnIdle { assertEquals(date, model.selectedDate) }
         val heading=compose.onNodeWithText("日课表").captureToImage().toPixelMap()
         assertTrue("深色界面标题应使用浅色文字",(0 until heading.width).any { x -> (0 until heading.height).any { y -> heading[x,y].let { it.red>.8f && it.green>.8f && it.blue>.8f } } })
@@ -150,7 +150,7 @@ class NativeHomeStyleTest {
     }
 
     @Test fun ringAppearsAfterHalfASecondAndReleaseCancelsEditing() {
-        val card=compose.onNode(hasText("大学英语（一）") and hasAnyAncestor(hasTestTag("timetable-board")))
+        val card=compose.onNode(hasText("大学英语（一）"))
         card.performScrollTo()
         compose.mainClock.autoAdvance=false
         try {
@@ -170,7 +170,7 @@ class NativeHomeStyleTest {
     }
 
     @Test fun longPressOpensLocalEditorAndDiscardKeepsDateAndOriginalCourse() {
-        val course=compose.onNode(hasText("大学英语（一）") and hasAnyAncestor(hasTestTag("timetable-board")))
+        val course=compose.onNode(hasText("大学英语（一）"))
         course.performScrollTo()
         compose.onNodeWithTag("inline-course-editor").assertDoesNotExist()
         course.performTouchInput { longClick(durationMillis=950) }
@@ -188,33 +188,14 @@ class NativeHomeStyleTest {
         }
     }
 
-    @Test fun emptyPeriodLongPressSavesTemporaryCourseForTheSelectedDate() {
+    @Test fun emptyDayHasNoPeriodGridAndCanAddCourse() {
         val emptyDate=date.plusDays(1)
         compose.runOnUiThread { model.selectDate(emptyDate) }
-        val period=compose.onNodeWithTag("period-0").performScrollTo().fetchSemanticsNode().boundsInRoot
-        val board=compose.onNodeWithTag("timetable-board").fetchSemanticsNode().boundsInRoot
-        val root=compose.onRoot()
-        val origin=root.fetchSemanticsNode().boundsInRoot.topLeft
-        val emptySlot=Offset(board.center.x,period.center.y)-origin
-
-        root.performTouchInput { click(emptySlot) }
-        compose.onNodeWithTag("inline-course-editor").assertDoesNotExist()
-        root.performTouchInput { longClick(emptySlot) }
+        compose.onNodeWithTag("timetable-board").assertDoesNotExist()
+        compose.onNodeWithText("这一天没有课程").assertIsDisplayed()
+        compose.onNodeWithContentDescription("添加课程").performClick()
         compose.onNodeWithTag("inline-course-editor").assertIsDisplayed()
-        val name="合成临时课程"
-        compose.onNodeWithText("课程名称").performTextInput(name)
-        compose.onNodeWithText("保存").performClick()
-        compose.waitUntil(5_000) { model.edit==null }
-        compose.runOnIdle {
-            val schedule=(repository.state.value as RepositoryState.Ready).snapshot.data.schedule
-            val course=schedule.courses.single { it.name==name }
-            assertTrue(course.temporary)
-            assertEquals(emptyDate.toString(),course.specificDate)
-            assertEquals(1,course.start)
-            assertEquals(1,course.end)
-            assertEquals(emptyDate,model.selectedDate)
-            assertTrue(course in coursesOn(schedule,emptyDate))
-        }
+        compose.runOnIdle { assertEquals(emptyDate,model.selectedDate) }
     }
 
     @Test fun savedBackgroundIsLocalBoundedAndNeverBundled() {
@@ -242,7 +223,7 @@ class NativeHomeStyleTest {
             }
             compose.mainClock.advanceTimeBy(400)
         } finally { compose.mainClock.autoAdvance=true }
-        val card=compose.onNode(hasText("大学英语（一）") and hasAnyAncestor(hasTestTag("timetable-board")))
+        val card=compose.onNode(hasText("大学英语（一）"))
         card.performScrollTo()
         repeat(3) {
             card.performTouchInput { longClick(durationMillis=950) }
@@ -270,23 +251,45 @@ class NativeHomeStyleTest {
         assertEquals(1,saved.end)
     }
 
-    @Test fun calendarModesKeepSelectionAndRestoreAgenda() {
-        compose.onNodeWithContentDescription("切换视图").performClick()
-        compose.onNodeWithText("日程列表").performClick()
+    @Test fun monthOpensFullDayWithLongClassAndRoomNames() {
+        val title="智能制造系统设计与工程实践综合课程"
+        runBlocking {
+            repository.update { data ->
+                val schedule=data.schedule
+                val extra=listOf(
+                    schedule.courses.first().copy(id="sport",name="体育与健康（一）",room="清远校区西体育馆内羽毛球场三号场地",start=7,end=8),
+                    schedule.courses.first().copy(id="lab",name=title,room="3-402 (QY54)",start=9,end=11)
+                )
+                data.copy(schedule=schedule.copy(courses=schedule.courses+extra))
+            }
+        }
+        compose.runOnIdle { model.selectDate(date.withDayOfMonth(1)) }
+        compose.onNodeWithContentDescription("总览").performClick()
+        compose.onNodeWithContentDescription("$date · 4 门课").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("列表").assertIsSelected()
+        compose.onNodeWithText(title).assertIsDisplayed()
+        compose.onNodeWithText("19:00 – 21:35").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(date,model.selectedDate) }
+        saveScreen("four-courses.png")
+    }
+
+    @Test fun calendarModesKeepSelectionAndRestoreDay() {
+        compose.onNodeWithContentDescription("切换视图").assertDoesNotExist()
+        compose.onNodeWithTag("period-0").assertDoesNotExist()
+        compose.onNodeWithTag("day-occupancy").assertIsDisplayed()
+        compose.onNodeWithText("当日安排").performClick()
+        compose.onNodeWithTag("day-occupancy").assertDoesNotExist()
+        compose.onNodeWithText("当日安排").performClick()
+        compose.onNodeWithText("08:00 – 09:40").assertIsDisplayed()
         compose.onNodeWithText("大学英语（一）").assertIsDisplayed()
-        saveScreen("agenda.png")
+        saveScreen("day.png")
         compose.onNodeWithContentDescription("平铺").performClick()
         compose.onNodeWithContentDescription("切换视图").performClick()
-        compose.onNodeWithText("日时间轴").assertDoesNotExist()
         compose.onNodeWithText("周时间轴").performClick()
         compose.onNodeWithContentDescription("平铺").assertIsSelected()
         saveScreen("WEEK.png")
         compose.onNodeWithContentDescription("列表").performClick()
-        compose.runOnIdle { assertEquals(CalendarMode.AGENDA,model.calendarMode) }
-        compose.onNodeWithContentDescription("切换视图").performClick()
-        compose.onNodeWithText("周时间轴").assertDoesNotExist()
-        compose.onNodeWithText("日时间轴").performClick()
-        saveScreen("TIME.png")
+        compose.runOnIdle { assertEquals(CalendarMode.DAY,model.calendarMode) }
         compose.onNodeWithContentDescription("总览").performClick().assertIsSelected()
         compose.onNodeWithContentDescription("切换视图").assertDoesNotExist()
         compose.runOnIdle { assertEquals(CalendarMode.MONTH,model.calendarMode);assertEquals(date,model.selectedDate) }
@@ -296,13 +299,7 @@ class NativeHomeStyleTest {
         val later=date.plusMonths(2)
         compose.onNodeWithText("${later.year}年${later.monthValue}月").assertIsDisplayed()
         compose.onNodeWithContentDescription("列表").performClick()
-        compose.onNodeWithContentDescription("切换视图").performClick()
-        compose.onNodeWithText("待办").performClick()
-        compose.onNodeWithContentDescription("添加待办").performClick()
-        compose.onNodeWithText("待办内容").performTextInput("整理讲义")
-        compose.onNodeWithText("完成").performClick()
-        compose.waitUntil(5000) { model.taskEdit==null }
-        compose.onNodeWithText("整理讲义").assertIsDisplayed()
+        compose.onNodeWithTag("day-occupancy").assertIsDisplayed()
         compose.onNodeWithContentDescription("总览").performClick()
         compose.runOnIdle { assertEquals(CalendarMode.MONTH,model.calendarMode);assertEquals(date,model.selectedDate) }
         compose.onNodeWithText("${later.year}年${later.monthValue}月").assertIsDisplayed()
