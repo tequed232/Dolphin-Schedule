@@ -35,7 +35,7 @@ data class Preferences(
     val topAuto: Boolean = true, val bottomAuto: Boolean = true, val topInset: Int = 0, val bottomInset: Int = 0,
     val backgroundEnabled: Boolean = false, val backgroundBlur: Int = 0, val performance: String = "auto",
     val notificationsEnabled: Boolean = true, val journeyLive: Boolean = true,
-    val school: String = "", val map: String = "amap", val dynamicColor: Boolean = true,
+    val school: String = "", val map: String = "amap", val dynamicColor: Boolean = false,
     val academicCheckHours: Int = 0,val keepManualOnAcademic: Boolean = false,
 )
 

@@ -249,9 +249,12 @@ internal fun CourseCard(course: Course,schedule: Schedule,onClick: (CourseDetail
 
 @Composable
 internal fun coursePalette(name: String): Pair<Color,Color> {
+    val scheme=MaterialTheme.colorScheme
+    if(name=="blue")return scheme.secondaryContainer to scheme.onSecondaryContainer
+    if(name=="sage")return scheme.primaryContainer to scheme.onPrimaryContainer
     val dark=MaterialTheme.colorScheme.background.luminance()<.3f
-    val light=when(name) { "lavender"->0xFFEEEBF2 to 0xFF5C4E70;"peach"->0xFFF3ECE4 to 0xFF6D503A;"blue"->0xFFE8EEF3 to 0xFF405E75;"rose"->0xFFF3E9ED to 0xFF784B5C;else->0xFFE7EEE7 to 0xFF35533E }
-    val night=when(name) { "lavender"->0xFF302D39 to 0xFFD5CFE1;"peach"->0xFF38312B to 0xFFE2D0BF;"blue"->0xFF29343D to 0xFFC7D8E4;"rose"->0xFF392E34 to 0xFFE0CBD3;else->0xFF26342D to 0xFFC2D8C7 }
+    val light=when(name) { "lavender"->0xFFEEEBF2 to 0xFF5C4E70;"peach"->0xFFF3ECE4 to 0xFF6D503A;"rose"->0xFFF3E9ED to 0xFF784B5C;else->0xFFE7EEE7 to 0xFF35533E }
+    val night=when(name) { "lavender"->0xFF302D39 to 0xFFD5CFE1;"peach"->0xFF38312B to 0xFFE2D0BF;"rose"->0xFF392E34 to 0xFFE0CBD3;else->0xFF26342D to 0xFFC2D8C7 }
     val pair=if(dark)night else light
     return Color(pair.first) to Color(pair.second)
 }

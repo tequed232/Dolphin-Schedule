@@ -14,26 +14,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.dolphin.schedule.domain.Preferences
 
+internal val DolphinMint=Color(0xFF39C5BB)
+internal val DolphinSky=Color(0xFF66CCFF)
+
+// 浅色背景上的小字使用加深的同色系，避免亮青色文字在白底上失去对比度。
 private val LightColors=lightColorScheme(
-    primary=Color(0xFF007780),onPrimary=Color.White,primaryContainer=Color(0xFFD1F1F1),onPrimaryContainer=Color(0xFF004F55),
+    primary=Color(0xFF006D68),onPrimary=Color.White,primaryContainer=Color(0xFFBBF5EC),onPrimaryContainer=Color(0xFF004F55),
     background=Color(0xFFF5F6F7),onBackground=Color(0xFF182C2D),surface=Color.White,onSurface=Color(0xFF182C2D),
     surfaceVariant=Color(0xFFEDF1F2),onSurfaceVariant=Color(0xFF54676A),outline=Color(0xFFB2BEC2),outlineVariant=Color(0xFFE4E9EB),
     error=Color(0xFFBD3A39),
-    secondary=Color(0xFF4B6365),onSecondary=Color.White,secondaryContainer=Color(0xFFCDE7E9),onSecondaryContainer=Color(0xFF334B4D),
+    secondary=Color(0xFF00658D),onSecondary=Color.White,secondaryContainer=Color(0xFFD3EFFF),onSecondaryContainer=Color(0xFF003B57),
     tertiary=Color(0xFF506078),onTertiary=Color.White,tertiaryContainer=Color(0xFFD8E3FD),onTertiaryContainer=Color(0xFF384860),
     surfaceDim=Color(0xFFEDF1F2),surfaceBright=Color.White,surfaceContainerLowest=Color.White,
     surfaceContainerLow=Color(0xFFF5F6F7),surfaceContainer=Color(0xFFF1F3F5),surfaceContainerHigh=Color(0xFFEDF1F2),surfaceContainerHighest=Color(0xFFE4E9EB),
-    inverseSurface=Color(0xFF202326),inverseOnSurface=Color(0xFFEEF0F1),
+    inverseSurface=Color(0xFF1C1D20),inverseOnSurface=Color(0xFFEEF0F1),
 )
 private val DarkColors=darkColorScheme(
-    primary=Color(0xFF79D7DA),onPrimary=Color(0xFF073338),primaryContainer=Color(0xFF233E42),onPrimaryContainer=Color(0xFF79D7DA),
-    background=Color(0xFF121416),onBackground=Color(0xFFEEF0F1),surface=Color(0xFF202326),onSurface=Color(0xFFEEF0F1),
+    primary=DolphinMint,onPrimary=Color(0xFF073338),primaryContainer=Color(0xFF103D3B),onPrimaryContainer=DolphinMint,
+    background=Color(0xFF0D0E10),onBackground=Color(0xFFEEF0F1),surface=Color(0xFF1C1D20),onSurface=Color(0xFFEEF0F1),
     surfaceVariant=Color(0xFF2B3034),onSurfaceVariant=Color(0xFFA8AFB5),outline=Color(0xFF69727A),outlineVariant=Color(0xFF343A40),
     error=Color(0xFFFFA6A3),
-    secondary=Color(0xFFB1CCCE),onSecondary=Color(0xFF1C3436),secondaryContainer=Color(0xFF334B4D),onSecondaryContainer=Color(0xFFCDE7E9),
+    secondary=DolphinSky,onSecondary=Color(0xFF1C3436),secondaryContainer=Color(0xFF14344B),onSecondaryContainer=Color(0xFFBDE9FF),
     tertiary=Color(0xFFB8C7E3),onTertiary=Color(0xFF213149),tertiaryContainer=Color(0xFF384860),onTertiaryContainer=Color(0xFFD8E3FD),
-    surfaceDim=Color(0xFF121416),surfaceBright=Color(0xFF292D31),surfaceContainerLowest=Color(0xFF121416),
-    surfaceContainerLow=Color(0xFF202326),surfaceContainer=Color(0xFF202326),surfaceContainerHigh=Color(0xFF292D31),surfaceContainerHighest=Color(0xFF2B3034),
+    surfaceDim=Color(0xFF0D0E10),surfaceBright=Color(0xFF292D31),surfaceContainerLowest=Color(0xFF0D0E10),
+    surfaceContainerLow=Color(0xFF1C1D20),surfaceContainer=Color(0xFF1C1D20),surfaceContainerHigh=Color(0xFF292D31),surfaceContainerHighest=Color(0xFF2B3034),
     inverseSurface=Color(0xFFEEF0F1),inverseOnSurface=Color(0xFF182C2D),
 )
 
