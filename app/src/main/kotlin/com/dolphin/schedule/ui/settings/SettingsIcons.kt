@@ -32,8 +32,14 @@ internal fun SettingsIconBadge(page: NativePage) {
         NativePage.BACKGROUND->R.drawable.ms_wallpaper
         NativePage.SAFE_AREA->R.drawable.ms_fullscreen
     }
-    Surface(shape=ContinuousCornerShape(12.dp),color=MaterialTheme.colorScheme.secondaryContainer,
-        contentColor=MaterialTheme.colorScheme.onSecondaryContainer) {
-        Box(Modifier.size(36.dp),contentAlignment=Alignment.Center) { DolphinSymbol(resource,Modifier.size(22.dp)) }
+    val colors=MaterialTheme.colorScheme
+    val tone=when(page) {
+        NativePage.TERM,NativePage.MANAGE,NativePage.BOOKS,NativePage.TIMES,NativePage.IMPORT -> colors.primary
+        NativePage.NAVIGATION,NativePage.NOTIFICATIONS,NativePage.UPDATES,NativePage.ABOUT -> colors.secondary
+        NativePage.APPEARANCE,NativePage.HOME,NativePage.BACKGROUND,NativePage.SAFE_AREA -> colors.tertiary
+        else -> colors.primary
+    }
+    Surface(shape=ContinuousCornerShape(10.dp),color=tone.copy(alpha=.13f),contentColor=tone) {
+        Box(Modifier.size(34.dp),contentAlignment=Alignment.Center) { DolphinSymbol(resource,Modifier.size(20.dp)) }
     }
 }

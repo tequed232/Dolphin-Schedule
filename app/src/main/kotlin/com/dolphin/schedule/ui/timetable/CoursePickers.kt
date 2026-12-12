@@ -36,7 +36,7 @@ internal fun PeriodRange(periods: List<Period>,start: Int,end: Int,change: (Int,
             Column(Modifier.weight(1f),horizontalAlignment=if(index==0)Alignment.Start else Alignment.End) {
                 Text(if(index==0)"开始节次" else "结束节次",style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
                 Text((if(index==0)period?.start else period?.end).orEmpty().ifBlank { "—" },style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-                Text("第 "+(period?.let { periodLabel(it,n-1) } ?: n.toString())+" 节",color=colors.primary)
+                Text("第 "+(period?.let { periodLabel(it,n-1) } ?: n.toString())+" 节",style=MaterialTheme.typography.titleSmall,color=colors.primary)
             }
         }
     }
@@ -115,7 +115,7 @@ internal fun WeekPicker(weeks: List<Int>,total: Int,apply: (List<Int>)->Unit) {
                             modifier=Modifier.height(48.dp).semantics { contentDescription="第 ${n} 周" },
                             shape=ContinuousCornerShape(12.dp),color=if(active)colors.primary else colors.surfaceContainerHighest,
                             contentColor=if(active)colors.onPrimary else colors.onSurface) {
-                            Box(contentAlignment=Alignment.Center) { Text(n.toString().padStart(2,'0')) }
+                            Box(contentAlignment=Alignment.Center) { Text(n.toString().padStart(2,'0'),fontWeight=if(active)FontWeight.Bold else FontWeight.Normal) }
                         }
                     }
                 }

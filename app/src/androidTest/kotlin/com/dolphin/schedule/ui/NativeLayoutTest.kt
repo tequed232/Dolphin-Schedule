@@ -54,7 +54,7 @@ class NativeLayoutTest {
     private fun rows()=displayTimetableRows(data().schedule)
     private fun pixels(dp: Float)=dp*compose.activity.resources.displayMetrics.density
     private fun moveGesture(x: Float=0f,y: Float=0f) {
-        card().performTouchInput { down(center);advanceEventTime(650);moveBy(Offset(x,y),delayMillis=120);up() }
+        card().performTouchInput { down(center);advanceEventTime(950);moveBy(Offset(x,y),delayMillis=120);up() }
         compose.waitForIdle()
     }
     private fun saved(condition: ()->Boolean) { compose.waitUntil(10_000) { !model.layout.busy && condition() } }
@@ -88,7 +88,7 @@ class NativeLayoutTest {
 
     @Test fun longPressSelectsHandlesAndCancelNeverWrites() {
         val before=data().schedule
-        card().performTouchInput { longClick() }
+        card().performTouchInput { longClick(durationMillis=950) }
         compose.onNodeWithTag("layout-start").assertIsDisplayed()
         compose.onNodeWithTag("layout-end").assertIsDisplayed()
         assertEquals(before,data().schedule)
@@ -96,7 +96,7 @@ class NativeLayoutTest {
         compose.onNodeWithTag("layout-start").assertDoesNotExist()
         assertNull(model.layout.selectedId)
         // 取消正在进行的移动，不能把预览写入课表。
-        card().performTouchInput { down(center);advanceEventTime(650);moveBy(Offset(0f,pixels(90f)),120);cancel() }
+        card().performTouchInput { down(center);advanceEventTime(950);moveBy(Offset(0f,pixels(90f)),120);cancel() }
         compose.waitForIdle()
         assertEquals(before,data().schedule)
         assertNull(model.layout.draft)
@@ -115,7 +115,7 @@ class NativeLayoutTest {
         compose.mainClock.autoAdvance=false
         try {
             compose.onRoot().performTouchInput {
-                down(start);advanceEventTime(650)
+                down(start);advanceEventTime(950)
                 moveTo(Offset(board.right-4f,root.bottom-pixels(20f)),120)
             }
             compose.mainClock.advanceTimeBy(1_200)
@@ -152,7 +152,7 @@ class NativeLayoutTest {
 
     @Test fun handlesResizeIndependentlyAndProtectOtherFields() {
         val before=moving()
-        card().performTouchInput { longClick() }
+        card().performTouchInput { longClick(durationMillis=950) }
         compose.onNodeWithTag("layout-end").performTouchInput { swipe(center,center+Offset(0f,pixels(rows()[2].height)),300) }
         assertEquals(before,moving())
         assertEquals(before.copy(end=4),model.layout.draft?.next)
@@ -236,7 +236,7 @@ class NativeLayoutTest {
 
     @Test fun deletingSavedCourseRequiresConfirmation() {
         val before=data().schedule
-        card().performTouchInput { longClick() }
+        card().performTouchInput { longClick(durationMillis=950) }
         compose.onNodeWithText("删除").performClick()
         compose.onNodeWithText("删除这门课程？").assertIsDisplayed()
         assertEquals(before,data().schedule)

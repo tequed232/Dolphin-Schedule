@@ -81,7 +81,7 @@ fun CourseDetails(course: Course,data: AppData,model: DolphinViewModel,reducedMo
 private fun DetailLine(label: String,value: String) {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
         Text(label,Modifier.width(40.dp),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+        Text(value,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.Medium)
     }
 }
 
@@ -108,6 +108,8 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
     val dirty=name!=seed.name || teacher!=seed.teacher || room!=seed.room || notes!=seed.notes || day!=seed.day || start!=seed.start || end!=seed.end || weeks.toList()!=seed.weeks.sorted() || temporary!=seed.temporary || color!=seed.color || (temporary && date!=seed.specificDate)
     fun close() { if(model.busy)return;if(dirty)discard=true else model.cancelEdit() }
     val editor: @Composable (Modifier) -> Unit = { modifier ->
+        val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        val focus=androidx.compose.ui.platform.LocalFocusManager.current
         val predictiveBack=rememberPredictivePageBack(enabled=true,route=plan.seed.id) { close() }
         Scaffold(
             modifier=modifier.then(predictiveBack.foreground),containerColor=MaterialTheme.colorScheme.background,
@@ -122,6 +124,8 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                             else weeks.toList()
                         val updated=seed.copy(name=name.trim(),teacher=teacher.trim(),room=room.trim(),notes=notes.trim(),day=parsedDate?.dayOfWeek?.value ?: day,start=start,end=end,weeks=parsedWeeks,color=color,temporary=temporary,specificDate=parsedDate?.toString())
                         validateSchedule(data.schedule.copy(courses=listOf(updated)))
+                        keyboard?.hide()
+                        focus.clearFocus()
                         fieldError=null;model.saveCourse(updated)
                     }.onFailure { fieldError=it.message ?: "请检查课程信息" }
                 }) { Text(if(model.busy)"保存中" else if(plan.layoutFields)"应用" else "保存") }
@@ -131,7 +135,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                 val fields=TextFieldDefaults.colors(focusedContainerColor=MaterialTheme.colorScheme.surface,unfocusedContainerColor=MaterialTheme.colorScheme.surface,focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent)
                 Surface(shape=ContinuousCornerShape(20.dp)) {
                     Column {
-                        TextField(name,{name=it.take(300)},Modifier.fillMaxWidth(),label={Text("课程名称")},textStyle=MaterialTheme.typography.headlineSmall,colors=fields,singleLine=true)
+                        TextField(name,{name=it.take(300)},Modifier.fillMaxWidth(),label={Text("课程名称")},textStyle=MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.SemiBold),colors=fields,singleLine=true)
                         HorizontalDivider(Modifier.padding(horizontal=16.dp))
                         Row {
                             TextField(teacher,{teacher=it.take(500)},Modifier.weight(1f),label={Text("教师")},singleLine=true,colors=fields)

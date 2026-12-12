@@ -33,6 +33,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dolphin.schedule.domain.Preferences
 import com.dolphin.schedule.ui.common.DolphinTheme
 import com.dolphin.schedule.ui.navigation.CapsuleNavigation
+import com.dolphin.schedule.ui.navigation.dockTabs
 import com.dolphin.schedule.ui.navigation.PageLocation
 import com.dolphin.schedule.ui.MainTab
 import com.dolphin.schedule.ui.navigation.rememberPageMotion
@@ -43,17 +44,19 @@ import org.junit.Assert.assertTrue
 
 class CapsuleNavigationTest {
     @get:Rule val compose=createComposeRule()
-    @Test fun fourAccessibleTargetsStayAtLeast48DpAndOnlySelectedCaptionExpands() {
+    @Test fun todayAndThreeTabsStayAtLeast48DpAndOnlySelectedCaptionExpands() {
         compose.setContent {
             var selected by remember { mutableStateOf(MainTab.LIST) }
             DolphinTheme(Preferences(dynamicColor=false)) { CapsuleNavigation(selected,{selected=it}) }
         }
-        MainTab.entries.forEach { tab -> compose.onNodeWithContentDescription(tab.title).assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
+        dockTabs.forEach { tab -> compose.onNodeWithContentDescription(tab.title).assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
         compose.onNodeWithContentDescription("列表").assertIsSelected()
         compose.onNodeWithText("列表").assertIsDisplayed()
         compose.onNodeWithText("平铺").assertDoesNotExist()
-        compose.onNodeWithContentDescription("搜索").performClick().assertIsSelected()
-        compose.onNodeWithText("搜索").assertIsDisplayed()
+        compose.onNodeWithContentDescription("搜索").assertDoesNotExist()
+        compose.onNodeWithContentDescription("回到今天").assertWidthIsAtLeast(48.dp).assertHasClickAction()
+        compose.onNodeWithContentDescription("平铺").performClick().assertIsSelected()
+        compose.onNodeWithText("平铺").assertIsDisplayed()
         compose.onNodeWithText("列表").assertDoesNotExist()
         saveCapsule("capsule-light.png")
     }
@@ -65,7 +68,7 @@ class CapsuleNavigationTest {
                 DolphinTheme(Preferences(mode="dark",dynamicColor=false)) { Box(Modifier.width(288.dp)) { CapsuleNavigation(selected,{selected=it}) } }
             }
         }
-        MainTab.entries.forEach { tab -> compose.onNodeWithContentDescription(tab.title).assertWidthIsAtLeast(48.dp).performClick().assertIsSelected() }
+        dockTabs.forEach { tab -> compose.onNodeWithContentDescription(tab.title).assertWidthIsAtLeast(48.dp).performClick().assertIsSelected() }
         compose.onNodeWithText("设置").assertIsDisplayed()
         saveCapsule("capsule-dark.png")
     }
@@ -82,11 +85,11 @@ class CapsuleNavigationTest {
         }
         compose.mainClock.autoAdvance=false
         try {
-            listOf(MainTab.GRID,MainTab.SEARCH,MainTab.LIST,MainTab.SETTINGS).forEach { tab ->
+            listOf(MainTab.GRID,MainTab.SETTINGS,MainTab.LIST,MainTab.SETTINGS).forEach { tab ->
                 compose.onNodeWithContentDescription(tab.title).performClick()
                 compose.mainClock.advanceTimeBy(32)
                 compose.onNodeWithContentDescription(tab.title).assertIsSelected()
-                MainTab.entries.forEach { target -> compose.onNodeWithContentDescription(target.title).assertWidthIsAtLeast(48.dp).assertHasClickAction() }
+                dockTabs.forEach { target -> compose.onNodeWithContentDescription(target.title).assertWidthIsAtLeast(48.dp).assertHasClickAction() }
                 compose.onAllNodesWithText("当前页面：${tab.title}").assertCountEquals(1)
             }
             compose.mainClock.advanceTimeBy(400)

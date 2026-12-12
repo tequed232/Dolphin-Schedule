@@ -4,6 +4,10 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -16,6 +20,29 @@ import com.dolphin.schedule.domain.Preferences
 
 internal val DolphinMint=Color(0xFF39C5BB)
 internal val DolphinSky=Color(0xFF66CCFF)
+
+private val DolphinType=Typography().run {
+    copy(
+        headlineLarge=headlineLarge.copy(fontWeight=FontWeight.Bold,letterSpacing=(-.45).sp),
+        headlineMedium=headlineMedium.copy(fontWeight=FontWeight.Bold,letterSpacing=(-.35).sp),
+        headlineSmall=headlineSmall.copy(fontWeight=FontWeight.Bold,letterSpacing=(-.2).sp),
+        titleLarge=titleLarge.copy(fontWeight=FontWeight.SemiBold,letterSpacing=0.sp),
+        titleMedium=titleMedium.copy(fontWeight=FontWeight.SemiBold,letterSpacing=0.sp),
+        titleSmall=titleSmall.copy(fontWeight=FontWeight.Medium,letterSpacing=0.sp),
+        bodyMedium=bodyMedium.copy(fontWeight=FontWeight.Normal,letterSpacing=.1.sp),
+        bodySmall=bodySmall.copy(fontWeight=FontWeight.Normal,letterSpacing=.1.sp),
+        labelMedium=labelMedium.copy(fontWeight=FontWeight.Medium,letterSpacing=.15.sp),
+        labelSmall=labelSmall.copy(fontWeight=FontWeight.Normal,letterSpacing=.15.sp),
+    )
+}
+
+// 带色卡片上的文字以中性前景为底，色条保留课程本身的颜色。
+@Composable
+internal fun eventInk(accent: Color): Triple<Color,Color,Color> {
+    val scheme=MaterialTheme.colorScheme
+    return Triple(lerp(scheme.onSurface,accent,.18f),lerp(scheme.onSurface,accent,.62f),
+        lerp(scheme.onSurfaceVariant,accent,.4f))
+}
 
 // 浅色背景上的小字使用加深的同色系，避免亮青色文字在白底上失去对比度。
 private val LightColors=lightColorScheme(
@@ -52,7 +79,7 @@ fun DolphinTheme(preferences: Preferences=Preferences(),content: @Composable ()-
         } else null
         dolphinColorScheme(dark,dynamic)
     }
-    MaterialTheme(colorScheme=colors,shapes=DolphinShapes,content=content)
+    MaterialTheme(colorScheme=colors,shapes=DolphinShapes,typography=DolphinType,content=content)
 }
 
 internal fun dolphinColorScheme(dark: Boolean,dynamic: ColorScheme?=null): ColorScheme {

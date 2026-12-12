@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,7 +37,6 @@ import com.dolphin.schedule.ui.common.SystemBarAppearance
 import com.dolphin.schedule.ui.common.dolphinInsets
 import com.dolphin.schedule.ui.common.observeDolphinPerformance
 import com.dolphin.schedule.ui.common.rememberNativePerformance
-import com.dolphin.schedule.ui.navigation.CapsuleNavigation
 import com.dolphin.schedule.ui.navigation.PageLocation
 import com.dolphin.schedule.ui.navigation.rememberPageMotion
 import com.dolphin.schedule.ui.navigation.rememberPredictivePageBack
@@ -86,6 +87,8 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             val pageMotion = rememberPageMotion(location, performance.reduced, previewCompleted)
             SideEffect { if (previewCompleted) previewCompletedAt = null }
             val savedTabs=rememberSaveableStateHolder()
+            // 手势预览和正式页面在不同的组合位置，共用滚动状态以防交接时跳回顶部。
+            val settingsScroll=rememberScrollState()
             val safeInsets=dolphinInsets(preferences)
             val safeBottom=with(LocalDensity.current) { safeInsets.getBottom(this).toDp() }
             val keyboard=WindowInsets.ime.getBottom(LocalDensity.current)>0
@@ -106,6 +109,7 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                     }
                 }
             }
+            BackHandler(enabled=model.tab==MainTab.SEARCH && page==null && model.edit==null && model.detailId==null && !model.books.open) { model.leaveSearch() }
             BackHandler(enabled=model.showGuide) { model.finishGuide() }
             val performanceObserver=if(data?.background!=null && preferences.backgroundEnabled)Modifier.observeDolphinPerformance(performance) else Modifier
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(performanceObserver)) {
@@ -146,38 +150,33 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                         },
                                 ) {
                                     Column(Modifier.fillMaxSize()) {
-                                        DestinationContent(previousPage, value, model, savedTabs, safeBottom, keyboard, performance.reduced, onAcademic, preview = true)
+                                        DestinationContent(previousPage, value, model, savedTabs, settingsScroll, safeBottom, keyboard, performance.reduced, onAcademic, preview = true)
                                     }
                                     if (previousPage == null && !keyboard) {
                                         Box(Modifier.align(Alignment.BottomCenter).padding(horizontal=16.dp,vertical=8.dp).widthIn(max=320.dp).fillMaxWidth()) {
-                                            if(model.tab==MainTab.LIST || model.tab==MainTab.GRID)CalendarDock(model,value,true)
-                                            else CapsuleNavigation(model.tab,{},Modifier.fillMaxWidth(),reduced=true)
+                                            CalendarDock(model,true)
                                         }
                                     }
                                 }
                             }
                             Column(Modifier.fillMaxSize().then(pageMotion).then(predictiveBack.foreground).testTag("page-content")) {
                                 if(welcome)NativeWelcomeScreen(model.busy,{model.finishGuide("import")},{model.finishGuide("manual")},{model.finishGuide()})
-                                else DestinationContent(page, value, model, savedTabs, safeBottom, keyboard, performance.reduced, onAcademic)
+                                else DestinationContent(page, value, model, savedTabs, settingsScroll, safeBottom, keyboard, performance.reduced, onAcademic)
                             }
-                            if(!welcome && page==null && !keyboard && !model.books.open)Crossfade(
+                            if(!welcome && page==null && (!keyboard || (layoutEditing && model.edit==null)) && !model.books.open)Crossfade(
                                 targetState=layoutEditing,
-                                modifier=Modifier.align(Alignment.BottomCenter).padding(start=16.dp,end=16.dp,top=8.dp,bottom=8.dp+safeBottom).widthIn(max=320.dp).fillMaxWidth(),
+                                modifier=Modifier.align(Alignment.BottomCenter).padding(start=16.dp,end=16.dp,top=8.dp,bottom=8.dp+(if(keyboard)0.dp else safeBottom)).widthIn(max=320.dp).fillMaxWidth(),
                                 animationSpec=tween(if(performance.reduced)0 else DolphinMotion.SELECTION),
                                 label="课表编辑工具栏",
                             ) { editing ->
                                 if(editing)LayoutEditToolbar(model.layout,model::editLayoutFields)
-                                else if(model.tab==MainTab.LIST || model.tab==MainTab.GRID)CalendarDock(model,value,performance.reduced)
-                                else CapsuleNavigation(model.tab,{ if(!layoutEditing)model.select(it) },Modifier.fillMaxWidth(),reduced=performance.reduced)
+                                else CalendarDock(model,performance.reduced)
                             }
                             if(!welcome && page==null && !keyboard && model.tab in listOf(MainTab.LIST,MainTab.GRID) && (model.tab==MainTab.GRID || model.calendarMode !in listOf(CalendarMode.MONTH,CalendarMode.TASKS)) && value.settings.showNavigation && model.layout.selectedId==null) {
                                 val now=rememberTimetableNow()
                                 homeCourse(value.schedule,model.selectedDate,now)?.let { next ->
                                     SmallFloatingActionButton(onClick={model.navigate(next.course)},modifier=Modifier.align(Alignment.BottomEnd).padding(end=20.dp,bottom=80.dp+safeBottom).semantics { contentDescription="导航课程" },containerColor=MaterialTheme.colorScheme.primaryContainer) { HomeSymbol(HomeIcon.NAVIGATE) }
                                 }
-                            }
-                            if(!welcome && page==null && !keyboard && model.tab==MainTab.LIST && (model.selectedDate!=java.time.LocalDate.now() || model.calendarMode==CalendarMode.MONTH)) {
-                                SmallFloatingActionButton(onClick=model::returnToday,modifier=Modifier.align(Alignment.BottomStart).padding(start=20.dp,bottom=82.dp+safeBottom),containerColor=MaterialTheme.colorScheme.surfaceContainerHigh) { Text("今",color=MaterialTheme.colorScheme.secondary) }
                             }
                             model.taskEdit?.let { TaskDialog(it,model) }
                             model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let {
@@ -216,6 +215,7 @@ private fun DestinationContent(
     data: AppData,
     model: DolphinViewModel,
     savedTabs: SaveableStateHolder,
+    settingsScroll: ScrollState,
     safeBottom: Dp,
     keyboard: Boolean,
     reduced: Boolean,
@@ -229,13 +229,14 @@ private fun DestinationContent(
     if (data.pendingAcademic != null) {
         com.dolphin.schedule.ui.importing.AcademicPendingBanner(model::openAcademicUpdate)
     }
-    val clearance = 132.dp + safeBottom
-    savedTabs.SaveableStateProvider(if(model.tab==MainTab.LIST)model.calendarMode.name else model.tab) {
+    val clearance = (if(model.tab==MainTab.SETTINGS || model.tab==MainTab.SEARCH || model.tab==MainTab.OVERVIEW)76.dp else 128.dp) + safeBottom
+    savedTabs.SaveableStateProvider(if(model.tab==MainTab.LIST || model.tab==MainTab.GRID)model.calendarMode.name else model.tab) {
         when (model.tab) {
             MainTab.LIST -> if(model.calendarMode==CalendarMode.DAY)NativeDayScreen(data,model,clearance) else CalendarContent(data,model,clearance)
-            MainTab.GRID -> NativeWeekScreen(data, model, clearance, reducedMotion = reduced)
+            MainTab.GRID -> if(model.calendarMode==CalendarMode.GRID)NativeWeekScreen(data, model, clearance, reducedMotion = reduced) else CalendarContent(data,model,clearance)
+            MainTab.OVERVIEW -> CalendarContent(data,model,clearance)
             MainTab.SEARCH -> NativeSearchScreen(data, model, if (keyboard) 0.dp else clearance)
-            MainTab.SETTINGS -> NativeSettingsScreen(data, model, clearance)
+            MainTab.SETTINGS -> NativeSettingsScreen(data, model, settingsScroll, clearance)
         }
     }
 }

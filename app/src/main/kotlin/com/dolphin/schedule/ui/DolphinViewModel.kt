@@ -54,7 +54,11 @@ class CourseCollision(val course: Course,val collisions: List<Course>): IllegalA
 internal data class AppNotice(val text: String,val calendarAction: Boolean=false)
 private data class CourseDetailRequest(val id: String, val origin: CourseDetailOrigin? = null)
 
-internal enum class CalendarMode(val title: String) { DAY("日课表"),TIME("日时间轴"),AGENDA("日程列表"),WEEK("周时间轴"),MONTH("月历"),TASKS("待办") }
+internal enum class CalendarMode(val title: String,val owner: MainTab) {
+    DAY("日课表",MainTab.LIST), AGENDA("日程列表",MainTab.LIST), TIME("日时间轴",MainTab.LIST),
+    TASKS("待办",MainTab.LIST), GRID("周课表",MainTab.GRID), WEEK("周时间轴",MainTab.GRID),
+    MONTH("月历",MainTab.OVERVIEW)
+}
 
 class DolphinViewModel(application: Application,private val saved: SavedStateHandle): AndroidViewModel(application) {
     val repository=NativeRepository.get(application)
@@ -64,19 +68,26 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     internal val messages=mutableMessages.asSharedFlow()
     var selectedDate by mutableStateOf(saved.get<String>("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now());private set
     var tab by mutableStateOf(saved.get<String>("tab")?.let { runCatching { MainTab.valueOf(it) }.getOrNull() } ?: MainTab.LIST);private set
-    internal var calendarMode by mutableStateOf(saved.get<CalendarMode>("calendarMode") ?: CalendarMode.DAY)
-        private set
+    private var listMode by mutableStateOf(saved.get<CalendarMode>("listMode") ?: CalendarMode.DAY)
+    private var gridMode by mutableStateOf(saved.get<CalendarMode>("gridMode") ?: CalendarMode.GRID)
+    internal val calendarMode: CalendarMode
+        get()=when(tab) {
+            MainTab.GRID -> gridMode
+            MainTab.OVERVIEW -> CalendarMode.MONTH
+            else -> listMode
+        }
     internal var todayRequest by mutableStateOf(0)
         private set
     internal fun returnToday() { selectDate(LocalDate.now());todayRequest++ }
     internal var taskEdit by mutableStateOf<DayTask?>(null)
     internal fun showCalendar(mode: CalendarMode) {
-        select(MainTab.LIST)
-        calendarMode=mode
-        saved["calendarMode"]=mode
-        if(mode!=CalendarMode.TASKS)saved["lastCalendar"]=mode
+        when(mode.owner) {
+            MainTab.LIST -> { listMode=mode; saved["listMode"]=mode }
+            MainTab.GRID -> { gridMode=mode; saved["gridMode"]=mode }
+            else -> Unit
+        }
+        select(mode.owner)
     }
-    internal fun returnToCalendar()=showCalendar(saved.get<CalendarMode>("lastCalendar") ?: CalendarMode.DAY)
     val pages=mutableStateListOf<NativePage>()
     var periodEdit by mutableStateOf<PeriodEditPlan?>(null)
     fun openPeriod(schedule: Schedule,index: Int) { layout.exit();if(index in schedule.periods.indices)periodEdit=PeriodEditPlan(schedule,index) }
@@ -195,9 +206,11 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     }
     fun selectDate(date: LocalDate) { require(date.year in 1900..9999);if(firstMonday(date.toString())!=firstMonday(selectedDate.toString()))layout.exit();selectedDate=date;saved["date"]=date.toString() }
     fun moveDate(days: Long) { runCatching { selectDate(selectedDate.plusDays(days)) }.onFailure { message("已到可选日期边界") } }
+    internal fun leaveSearch() = select(saved.get<MainTab>("searchOrigin") ?: MainTab.LIST)
     fun select(tab: MainTab) {
         if(this.tab==tab && pages.isEmpty())return
         layout.exit()
+        if(tab==MainTab.SEARCH && this.tab!=MainTab.SEARCH)saved["searchOrigin"]=this.tab
         this.tab=tab;saved["tab"]=tab.name;pages.clear();savePages()
         if(tab==MainTab.LIST || tab==MainTab.GRID)modeUpdates.trySend(tab.name.lowercase(java.util.Locale.ROOT))
     }

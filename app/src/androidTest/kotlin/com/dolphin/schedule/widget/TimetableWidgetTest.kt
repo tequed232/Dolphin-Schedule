@@ -161,6 +161,14 @@ class TimetableWidgetTest {
             await("周视图没有隐藏周末") {
                 onMain { week.findViewById<View>(R.id.widget_week_6).visibility==View.GONE && week.findViewById<View>(R.id.widget_week_7).visibility==View.GONE }
             }
+            // 周末执行时，今天的课程就在隐藏列。先验证恢复周末，再检查改名刷新。
+            onMain { assertTrue(week.findViewById<View>(R.id.widget_settings).performClick()) }
+            clickSetting("显示周末")
+            clickSetting("应用")
+            await("周视图没有恢复周末及课程") {
+                onMain { week.findViewById<View>(R.id.widget_week_6).visibility==View.VISIBLE &&
+                    week.findViewById<View>(R.id.widget_week_7).visibility==View.VISIBLE } && includes(week,course.name)
+            }
             onMain { assertTrue(dayA.findViewById<View>(R.id.widget_next).performClick()) }
             await("日课表未切换到明天") { includes(dayA,next.name) }
             assertTrue(includes(dayB,course.name))

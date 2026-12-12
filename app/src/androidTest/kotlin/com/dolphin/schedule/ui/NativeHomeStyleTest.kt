@@ -53,6 +53,20 @@ class NativeHomeStyleTest {
     }
     @After fun restore() { if(::original.isInitialized)runBlocking { repository.update { original } } }
 
+    @Test fun groupedSettingsAndTodayShortcut() {
+        compose.onNodeWithContentDescription("设置").performClick().assertIsSelected()
+        compose.onNodeWithText("课程与学期").assertIsDisplayed()
+        saveScreen("settings-top.png")
+        compose.onNodeWithText("关于").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("应用信息").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipeUp(durationMillis=300) }
+        compose.waitForIdle()
+        saveScreen("settings-bottom.png")
+        compose.onNodeWithContentDescription("回到今天").performClick()
+        compose.onNodeWithContentDescription("列表").assertIsSelected()
+        compose.runOnIdle { assertEquals(LocalDate.now(),model.selectedDate) }
+    }
+
     @Test fun originalHomeSectionsKeepActionsAndDateState() {
         compose.onNodeWithTag("home-date-panel").assertIsDisplayed()
         compose.onNodeWithTag("home-next-course").assertIsDisplayed().performClick()
@@ -71,17 +85,35 @@ class NativeHomeStyleTest {
         saveScreen("native-preserved-home-dark.png")
         compose.onNodeWithContentDescription("平铺").performClick()
         compose.onNodeWithText("合成教师").assertIsDisplayed()
+        compose.onNodeWithText("课表管理").assertDoesNotExist()
+        compose.onNodeWithContentDescription("导入课表").assertDoesNotExist()
         saveScreen("native-preserved-grid-dark.png")
         compose.onNodeWithContentDescription("列表").performClick()
         compose.onNodeWithContentDescription("下一周").performClick()
         compose.runOnIdle { assertEquals(date.plusWeeks(1),model.selectedDate) }
         compose.activityRule.scenario.recreate()
         compose.runOnIdle { model=ViewModelProvider(compose.activity)[DolphinViewModel::class.java];assertEquals(date.plusWeeks(1),model.selectedDate) }
-        compose.onNodeWithContentDescription("打开月历").performClick()
+        compose.onNodeWithContentDescription("选择日期").performClick()
         compose.onNodeWithText("选择日期").assertIsDisplayed()
         compose.onNodeWithText("取消").performClick()
-        compose.onNodeWithContentDescription("导入课表").performClick()
+        compose.onNodeWithContentDescription("设置").performClick()
+        compose.onNodeWithText("导入课表").performClick()
         compose.runOnIdle { assertEquals(NativePage.IMPORT,model.pages.last()) }
+    }
+
+    @Test fun dateStripUsesSchoolWeekUntilAWeekendIsExplicitlySelected() {
+        runBlocking { repository.update { it.copy(settings=it.settings.copy(showWeekend=false)) } }
+        val friday=LocalDate.of(2027,1,1)
+        compose.runOnUiThread { model.selectDate(friday) }
+        compose.onNodeWithContentDescription("2026年12月28日 周一").assertIsDisplayed()
+        compose.onNodeWithContentDescription("2027年1月1日 周五").assertIsSelected()
+        compose.onNodeWithContentDescription("2027年1月2日 周六").assertDoesNotExist()
+        saveScreen("weekdays.png")
+        compose.runOnUiThread { model.selectDate(friday.plusDays(1)) }
+        compose.onNodeWithContentDescription("2027年1月2日 周六").assertIsSelected()
+        compose.onNodeWithContentDescription("2027年1月3日 周日").assertIsDisplayed()
+        compose.onNodeWithContentDescription("2027年1月1日 周五").performClick()
+        compose.onNodeWithContentDescription("2027年1月2日 周六").assertDoesNotExist()
     }
 
     @Test fun lightLargeTypeAndWeekendSelectionRemainUsable() {
@@ -91,16 +123,25 @@ class NativeHomeStyleTest {
         compose.onNodeWithContentDescription("${saturday.year}年${saturday.monthValue}月${saturday.dayOfMonth}日 周六").assertIsSelected()
         compose.onNodeWithTag("home-date-strip").performTouchInput { swipeLeft(durationMillis=400) }
         val sunday=saturday.plusDays(1)
-        compose.onNodeWithTag("home-date-strip").performScrollToIndex(DateStripRange(true).indexOf(sunday))
+        compose.waitUntil(5000) { model.selectedDate==saturday.plusWeeks(1) }
+        compose.onNodeWithContentDescription("上一周").performClick()
+        compose.waitForIdle()
+        val monday=saturday.minusDays(5)
+        (0..6).forEach { n ->
+            val day=monday.plusDays(n.toLong())
+            compose.onNodeWithContentDescription("${day.year}年${day.monthValue}月${day.dayOfMonth}日 周${"一二三四五六日"[n]}").assertIsDisplayed()
+        }
         compose.onNodeWithContentDescription("${sunday.year}年${sunday.monthValue}月${sunday.dayOfMonth}日 周日").performClick()
         compose.runOnIdle { assertEquals(sunday,model.selectedDate) }
         compose.onNodeWithContentDescription("添加课程").performClick()
         compose.onNodeWithText("添加课程").assertIsDisplayed()
         compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithContentDescription("设置").performClick()
         compose.onNodeWithText("课表管理").performClick()
         compose.runOnIdle { assertEquals(NativePage.MANAGE,model.pages.last()) }
         compose.onNodeWithText("返回",useUnmergedTree=false).assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(model.pages.isEmpty());model.selectDate(date) }
+        compose.onNodeWithContentDescription("列表").performClick()
         saveScreen("native-preserved-home-light-large.png")
         runBlocking { repository.update { it.copy(settings=it.settings.copy(showWeekend=true)) } }
         compose.onNodeWithContentDescription("平铺").performClick()
@@ -108,11 +149,31 @@ class NativeHomeStyleTest {
         saveScreen("native-preserved-grid-light-large.png")
     }
 
+    @Test fun ringAppearsAfterHalfASecondAndReleaseCancelsEditing() {
+        val card=compose.onNode(hasText("大学英语（一）") and hasAnyAncestor(hasTestTag("timetable-board")))
+        card.performScrollTo()
+        compose.mainClock.autoAdvance=false
+        try {
+            card.performTouchInput { down(center) }
+            compose.mainClock.advanceTimeBy(450)
+            compose.onNode(hasStateDescription("长按确认中")).assertDoesNotExist()
+            compose.mainClock.advanceTimeBy(230)
+            compose.onNode(hasStateDescription("长按确认中")).assertIsDisplayed()
+            compose.waitForIdle()
+            val screen=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            File(compose.activity.cacheDir,"hold-ring.png").outputStream().use { screen.compress(Bitmap.CompressFormat.PNG,100,it) }
+            card.performTouchInput { up() }
+            compose.mainClock.advanceTimeBy(450)
+            compose.onNode(hasStateDescription("长按确认中")).assertDoesNotExist()
+            compose.runOnIdle { assertNull(model.edit);assertNull(model.detailId) }
+        } finally { compose.mainClock.autoAdvance=true }
+    }
+
     @Test fun longPressOpensLocalEditorAndDiscardKeepsDateAndOriginalCourse() {
         val course=compose.onNode(hasText("大学英语（一）") and hasAnyAncestor(hasTestTag("timetable-board")))
         course.performScrollTo()
         compose.onNodeWithTag("inline-course-editor").assertDoesNotExist()
-        course.performTouchInput { longClick() }
+        course.performTouchInput { longClick(durationMillis=950) }
         compose.onNodeWithTag("inline-course-editor").assertIsDisplayed()
         compose.onNodeWithText("课程名称").performTextReplacement("编辑未保存")
         compose.onNode(hasText("编辑课程") and hasAnyAncestor(hasTestTag("inline-course-editor"))).assertIsDisplayed()
@@ -184,7 +245,7 @@ class NativeHomeStyleTest {
         val card=compose.onNode(hasText("大学英语（一）") and hasAnyAncestor(hasTestTag("timetable-board")))
         card.performScrollTo()
         repeat(3) {
-            card.performTouchInput { longClick() }
+            card.performTouchInput { longClick(durationMillis=950) }
             compose.onAllNodesWithTag("inline-course-editor").assertCountEquals(1)
             compose.onNodeWithText("取消").performClick()
             compose.runOnIdle { assertNull(model.edit);assertNull(model.detailId);assertEquals(date,model.selectedDate) }
@@ -210,27 +271,39 @@ class NativeHomeStyleTest {
     }
 
     @Test fun calendarModesKeepSelectionAndRestoreAgenda() {
-        compose.onNodeWithContentDescription("列表").performClick()
+        compose.onNodeWithContentDescription("切换视图").performClick()
         compose.onNodeWithText("日程列表").performClick()
         compose.onNodeWithText("大学英语（一）").assertIsDisplayed()
         saveScreen("agenda.png")
-        listOf(CalendarMode.WEEK,CalendarMode.TIME,CalendarMode.MONTH).forEach { mode ->
-            compose.onNodeWithContentDescription("列表").performClick()
-            compose.onNodeWithText(mode.title).performClick()
-            compose.runOnIdle { assertEquals(mode,model.calendarMode);assertEquals(date,model.selectedDate) }
-            saveScreen(mode.name+".png")
-        }
+        compose.onNodeWithContentDescription("平铺").performClick()
+        compose.onNodeWithContentDescription("切换视图").performClick()
+        compose.onNodeWithText("日时间轴").assertDoesNotExist()
+        compose.onNodeWithText("周时间轴").performClick()
+        compose.onNodeWithContentDescription("平铺").assertIsSelected()
+        saveScreen("WEEK.png")
+        compose.onNodeWithContentDescription("列表").performClick()
+        compose.runOnIdle { assertEquals(CalendarMode.AGENDA,model.calendarMode) }
+        compose.onNodeWithContentDescription("切换视图").performClick()
+        compose.onNodeWithText("周时间轴").assertDoesNotExist()
+        compose.onNodeWithText("日时间轴").performClick()
+        saveScreen("TIME.png")
+        compose.onNodeWithContentDescription("总览").performClick().assertIsSelected()
+        compose.onNodeWithContentDescription("切换视图").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(CalendarMode.MONTH,model.calendarMode);assertEquals(date,model.selectedDate) }
+        saveScreen("MONTH.png")
         val monthIndex=(date.year-1900)*12+date.monthValue-1
         compose.onNodeWithTag("calendar-months").performScrollToIndex(monthIndex+2)
         val later=date.plusMonths(2)
         compose.onNodeWithText("${later.year}年${later.monthValue}月").assertIsDisplayed()
-        compose.onNodeWithContentDescription("待办").performClick()
+        compose.onNodeWithContentDescription("列表").performClick()
+        compose.onNodeWithContentDescription("切换视图").performClick()
+        compose.onNodeWithText("待办").performClick()
         compose.onNodeWithContentDescription("添加待办").performClick()
         compose.onNodeWithText("待办内容").performTextInput("整理讲义")
         compose.onNodeWithText("完成").performClick()
         compose.waitUntil(5000) { model.taskEdit==null }
         compose.onNodeWithText("整理讲义").assertIsDisplayed()
-        compose.onNodeWithContentDescription("列表").performClick()
+        compose.onNodeWithContentDescription("总览").performClick()
         compose.runOnIdle { assertEquals(CalendarMode.MONTH,model.calendarMode);assertEquals(date,model.selectedDate) }
         compose.onNodeWithText("${later.year}年${later.monthValue}月").assertIsDisplayed()
         compose.onNodeWithText("今").performClick()

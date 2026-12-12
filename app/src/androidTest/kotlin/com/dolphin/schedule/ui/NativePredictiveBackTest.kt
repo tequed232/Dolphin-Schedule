@@ -97,7 +97,12 @@ class NativePredictiveBackTest {
 
     @Test fun backToTabPreviewsAndRestoresSavedSettingsScroll() {
         compose.runOnUiThread { model.select(MainTab.SETTINGS) }
-        compose.onNodeWithText("外观").performScrollTo().performClick()
+        val row=compose.onNodeWithText("外观").performScrollTo()
+        val before=row.fetchSemanticsNode().boundsInRoot.top
+        row.performClick()
+        compose.onNodeWithText("深浅模式").assertIsDisplayed()
+        startGesture(.4f)
+        compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
         compose.onNodeWithText("深浅模式").assertIsDisplayed()
         startGesture(.7f)
         compose.onNodeWithTag("back-preview", useUnmergedTree=true).assertExists()
@@ -105,7 +110,8 @@ class NativePredictiveBackTest {
         compose.runOnUiThread { dispatcher().onBackPressed() }
         compose.waitUntil(5_000) { model.pages.isEmpty() }
         compose.onNodeWithTag("back-preview", useUnmergedTree=true).assertDoesNotExist()
-        compose.onNodeWithText("外观").assertIsDisplayed()
+        row.assertIsDisplayed()
+        assertEquals(before,row.fetchSemanticsNode().boundsInRoot.top,1f)
     }
     @Test fun dirtyCourseEditorKeepsItsDraftOnCancelledOrCompletedGesture() {
         val baseline=(repository.state.value as RepositoryState.Ready).snapshot.data

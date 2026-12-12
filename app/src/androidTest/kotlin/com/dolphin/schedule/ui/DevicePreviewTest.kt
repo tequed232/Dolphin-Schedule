@@ -76,7 +76,7 @@ class DevicePreviewTest {
             await("课表尚未准备好") { model.state.value is RepositoryState.Ready }
             SystemClock.sleep(600)
             durations.clear()
-            repeat(3) { listOf("列表","平铺","搜索","设置").forEach(::click) }
+            repeat(3) { listOf("列表","平铺","总览","设置").forEach(::click) }
             SystemClock.sleep(600)
             scenario.onActivity { it.window.removeOnFrameMetricsAvailableListener(listener) }
             val samples=synchronized(durations) { durations.sorted() }
@@ -105,7 +105,7 @@ class DevicePreviewTest {
             repeat(6) { touch(display.widthPixels*.7f,display.heightPixels*.43f,display.widthPixels*.7f,display.heightPixels*.83f,250) }
             await("待检查课程未显示") { find(course.name)!=null }
             val bounds=Rect();find(course.name)!!.getBoundsInScreen(bounds)
-            touch(bounds.exactCenterX(),bounds.exactCenterY(),duration=800)
+            touch(bounds.exactCenterX(),bounds.exactCenterY(),duration=950)
             await("长按未显示开始把手") { find(course.name+"开始节次拖动")!=null }
             await("长按未显示结束把手") { find(course.name+"结束节次拖动")!=null }
             assertNull("长按不应误开课程详情",model.detailId)
@@ -174,7 +174,7 @@ class DevicePreviewTest {
             lateinit var model: DolphinViewModel
             fun main(action: ()->Unit)=scenario.onActivity { action() }
             scenario.onActivity { model=ViewModelProvider(it)[DolphinViewModel::class.java];model.select(MainTab.LIST);it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-            await("主页未出现") { find("课表管理")!=null }
+            await("主页未出现") { find("切换视图")!=null }
             capture("real-native-home.png")
             click("平铺")
             val date=model.selectedDate

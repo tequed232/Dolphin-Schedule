@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.*
@@ -70,7 +69,9 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
     val density=LocalDensity.current
     val haptic=LocalHapticFeedback.current
     var pressing by remember { mutableStateOf(false) }
-    val holdProgress=rememberHoldProgress(pressing)
+    var ring by remember { mutableStateOf(false) }
+    val ringBackground=MaterialTheme.colorScheme.surface
+    val holdProgress=rememberHoldProgress(ring,CARD_FILL)
     val ringColor=MaterialTheme.colorScheme.primary
     val courseColor=coursePalette(course.color).first
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -101,7 +102,8 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
             val down=awaitFirstDown(requireUnconsumed=false)
             try {
                 pressing=true
-                val held=awaitLongPressOrCancellation(down.id)
+                val held=awaitCardHold(down,{ring=true},::activate)
+                ring=false
                 pressing=false
                 if(held!=null && begin(LayoutEdge.MOVE,held.position)) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -109,13 +111,9 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
                         if(drag.active) { drag.move(change.positionChange(),window(change.position));change.consume() }
                     }
                     if(finished) { currentEvent.changes.forEach { if(it.changedToUp())it.consume() };end() } else cancel()
-                } else if(held==null) {
-                    // 未长按且父级未消费的抬手才是点击；快速滑动仍交给课表滚动。
-                    val up=currentEvent.changes.firstOrNull { it.id==down.id }
-                    if(up!=null && up.changedToUp()) { up.consume();activate() }
                 }
             } catch(cancelled: CancellationException) { cancel();throw cancelled }
-            finally { pressing=false }
+            finally { pressing=false;ring=false }
         }
     }
     Box(modifier.onGloballyPositioned { coordinates=it }.then(move).zIndex(if(selected)2f else 0f).testTag("layout-course-${course.id}").semantics {
@@ -136,7 +134,7 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
             translationY=-2.dp.toPx()*lift.value
         }.drawWithContent {
             drawContent()
-            if(pressing)drawHoldProgress(holdProgress.value,ringColor)
+            if(ring)drawCardRing(holdProgress.value,ringColor,ringBackground)
         }.then(if(selected)Modifier.border(2.dp,MaterialTheme.colorScheme.primary,shape) else Modifier),compact=true,interactive=false,contentPadding=PaddingValues(horizontal=6.dp,vertical=if(selected)22.dp else 8.dp),shape=shape)
         if(selected && !controller.busy) {
             listOf(LayoutEdge.START,LayoutEdge.END).forEach { edge ->

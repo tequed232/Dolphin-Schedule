@@ -46,31 +46,75 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun NativeSettingsScreen(data: AppData,model: DolphinViewModel,bottomClearance: androidx.compose.ui.unit.Dp=0.dp) {
-    LazyColumn(contentPadding=PaddingValues(start=20.dp,end=20.dp,top=20.dp,bottom=20.dp+bottomClearance),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        item { Text("设置",Modifier.padding(vertical=10.dp),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold) }
-        item { Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) { Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(data.schedule.term.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
-            Text("${data.schedule.courses.size} 门课程 · ${data.schedule.term.weeks} 周 · ${data.schedule.periods.size} 节",style=MaterialTheme.typography.bodyMedium)
-        } } }
-        item { SettingsGroup("课表",listOf(NativePage.IMPORT,NativePage.MANAGE,NativePage.TERM,NativePage.TIMES,NativePage.BOOKS,NativePage.CALENDAR),model) }
-        item { SettingsGroup("显示",listOf(NativePage.HOME,NativePage.APPEARANCE,NativePage.NAVIGATION),model) }
-        item { SettingsGroup("应用",listOf(NativePage.NOTIFICATIONS,NativePage.UPDATES,NativePage.DATA,NativePage.ABOUT),model) }
+fun NativeSettingsScreen(data: AppData,model: DolphinViewModel,scroll: androidx.compose.foundation.ScrollState,bottomClearance: androidx.compose.ui.unit.Dp=0.dp) {
+    val colors=MaterialTheme.colorScheme
+    val schedule=data.schedule
+    val week=weekOf(LocalDate.now(),schedule.term.startDate)
+    Column(Modifier.fillMaxSize().padding(bottom=bottomClearance).verticalScroll(scroll)
+        .padding(start=18.dp,end=18.dp,top=20.dp,bottom=24.dp),
+        verticalArrangement=Arrangement.spacedBy(20.dp)) {
+        Text("设置",style=MaterialTheme.typography.headlineLarge)
+        Surface(onClick={model.open(NativePage.TERM)},shape=ContinuousCornerShape(24.dp),
+            color=colors.primaryContainer,contentColor=colors.onPrimaryContainer) {
+            Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(schedule.term.name,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,
+                        maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    HomeSymbol(HomeIcon.NEXT,Modifier.size(18.dp))
+                }
+                Text("${schedule.courses.size} 门课程   ·   ${schedule.term.weeks} 周   ·   每天 ${schedule.periods.size} 节",
+                    style=MaterialTheme.typography.bodyMedium)
+                if(week in 1..schedule.term.weeks) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                        LinearProgressIndicator(progress={week.toFloat()/schedule.term.weeks},
+                            modifier=Modifier.weight(1f).height(5.dp),color=colors.onPrimaryContainer,
+                            trackColor=colors.onPrimaryContainer.copy(alpha=.14f))
+                        Text("第 $week 周",style=MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+        SettingsGroup("课程与学期",listOf(NativePage.MANAGE,NativePage.IMPORT,NativePage.TERM,NativePage.TIMES,NativePage.BOOKS),model,data)
+        SettingsGroup("提醒与出行",listOf(NativePage.NOTIFICATIONS,NativePage.NAVIGATION),model,data)
+        SettingsGroup("显示与个性化",listOf(NativePage.HOME,NativePage.APPEARANCE,NativePage.BACKGROUND,NativePage.SAFE_AREA),model,data)
+        SettingsGroup("同步与备份",listOf(NativePage.CALENDAR,NativePage.DATA),model,data)
+        SettingsGroup("应用信息",listOf(NativePage.UPDATES,NativePage.ABOUT),model,data)
     }
 }
 
 @Composable
-private fun SettingsGroup(title: String,pages: List<NativePage>,model: DolphinViewModel) {
+private fun SettingsGroup(title: String,pages: List<NativePage>,model: DolphinViewModel,data: AppData) {
+    val colors=MaterialTheme.colorScheme
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(title,Modifier.padding(start=10.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Column { pages.forEachIndexed { index,page ->
-            Row(Modifier.fillMaxWidth().clickable { model.open(page) }.padding(horizontal=20.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                SettingsIconBadge(page)
-                Text(page.title,Modifier.weight(1f))
-                HomeSymbol(HomeIcon.NEXT,Modifier.size(18.dp),MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title,Modifier.padding(start=12.dp),style=MaterialTheme.typography.labelLarge,
+            fontWeight=FontWeight.Medium,color=colors.onSurfaceVariant)
+        Surface(shape=MaterialTheme.shapes.large,color=colors.surface) {
+            Column {
+                pages.forEachIndexed { index,page ->
+                    val summary=when(page) {
+                        NativePage.TERM -> data.schedule.term.startDate
+                        NativePage.TIMES -> "${data.schedule.periods.size} 节"
+                        NativePage.MANAGE -> "${data.schedule.courses.size} 门"
+                        NativePage.NOTIFICATIONS -> if(data.settings.notificationsEnabled)"已开启" else "已关闭"
+                        NativePage.APPEARANCE -> when(data.settings.mode) { "dark"->"深色";"light"->"浅色";else->"跟随系统" }
+                        NativePage.BACKGROUND -> if(data.settings.backgroundEnabled && data.background!=null)"自定义" else "默认"
+                        NativePage.UPDATES -> BuildConfig.VERSION_NAME
+                        else -> null
+                    }
+                    Row(Modifier.fillMaxWidth().clickable { model.open(page) }.heightIn(min=56.dp)
+                        .padding(horizontal=14.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        SettingsIconBadge(page)
+                        Text(page.title,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
+                        if(summary!=null)Text(summary,Modifier.widthIn(max=112.dp),style=MaterialTheme.typography.bodySmall,
+                            color=colors.onSurfaceVariant,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        HomeSymbol(HomeIcon.NEXT,Modifier.size(16.dp),colors.onSurfaceVariant.copy(alpha=.68f))
+                    }
+                    if(index<pages.lastIndex)HorizontalDivider(Modifier.padding(start=58.dp,end=14.dp),
+                        thickness=.5.dp,color=colors.outlineVariant)
+                }
             }
-            if(index<pages.lastIndex)HorizontalDivider(Modifier.padding(start=70.dp,end=20.dp),color=MaterialTheme.colorScheme.outlineVariant)
-        } } }
+        }
     }
 }
 

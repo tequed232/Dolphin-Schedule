@@ -4,8 +4,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -94,7 +92,7 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             if(courses.isEmpty())Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("今天的时间，由你安排",style=MaterialTheme.typography.titleMedium)
-                    Text("长按空白节次或点右下角的加号添加课程。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("长按空白节次或点右上角的加号添加课程。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick={model.open(NativePage.IMPORT)}) { Text("导入课表") }
                 }
             }
@@ -231,29 +229,19 @@ internal fun CourseCard(course: Course,schedule: Schedule,onClick: (CourseDetail
     val cardModifier=when {
         !interactive -> modifier
         onLongClick==null -> tracked.combinedClickable(onClick=select)
-        else -> {
-            val interaction=remember(course.id) { MutableInteractionSource() }
-            val pressed by interaction.collectIsPressedAsState()
-            var handled by remember(course.id) { mutableStateOf(false) }
-            LaunchedEffect(pressed) { if(!pressed)handled=false }
-            tracked.combinedClickable(
-                interactionSource=interaction,indication=null,
-                onClick=select,onLongClickLabel="编辑课程",onLongClick={
-                    if(!handled) { handled=true;onLongClick() }
-                },
-            ).coursePressScale(pressed && !handled)
-        }
+        else -> tracked.courseHold(course.id,select,onLongClick)
     }
+    val (title,detail,caption)=com.dolphin.schedule.ui.common.eventInk(colors.second)
     Surface(cardModifier,shape=shape,color=colors.first,contentColor=colors.second) {
         Column(Modifier.drawWithContent {
             drawContent()
             if(!compact)drawLine(colors.second,androidx.compose.ui.geometry.Offset(7.dp.toPx(),14.dp.toPx()),androidx.compose.ui.geometry.Offset(7.dp.toPx(),size.height-14.dp.toPx()),3.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
         }.padding(contentPadding),verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 6.dp)) {
-            Text(course.name,fontWeight=FontWeight.SemiBold,style=if(compact)MaterialTheme.typography.labelLarge.copy(fontSize=12.sp,lineHeight=17.sp) else MaterialTheme.typography.titleMedium,maxLines=if(compact)3 else 2,overflow=TextOverflow.Ellipsis)
-            if(course.room.isNotBlank())Text(course.room,style=if(compact)MaterialTheme.typography.bodySmall.copy(fontSize=10.sp,lineHeight=14.sp) else MaterialTheme.typography.bodySmall,maxLines=if(compact)3 else 1,overflow=TextOverflow.Ellipsis)
+            Text(course.name,color=title,fontWeight=if(compact)FontWeight.SemiBold else FontWeight.Bold,style=if(compact)MaterialTheme.typography.labelLarge.copy(fontSize=12.sp,lineHeight=17.sp) else MaterialTheme.typography.titleMedium,maxLines=if(compact)3 else 2,overflow=TextOverflow.Ellipsis)
+            if(course.room.isNotBlank())Text(course.room,color=detail,fontWeight=FontWeight.Medium,style=if(compact)MaterialTheme.typography.bodySmall.copy(fontSize=10.sp,lineHeight=14.sp) else MaterialTheme.typography.bodySmall,maxLines=if(compact)3 else 1,overflow=TextOverflow.Ellipsis)
             if(compact)Spacer(Modifier.weight(1f))
-            if(course.teacher.isNotBlank())Text(course.teacher,style=if(compact)MaterialTheme.typography.bodySmall.copy(fontSize=10.sp,lineHeight=14.sp) else MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
-            if(!compact)Text(coursePeriod(course,schedule),style=MaterialTheme.typography.labelMedium)
+            if(course.teacher.isNotBlank())Text(course.teacher,color=caption,style=if(compact)MaterialTheme.typography.bodySmall.copy(fontSize=10.sp,lineHeight=14.sp) else MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(!compact)Text(coursePeriod(course,schedule),color=caption,style=MaterialTheme.typography.bodySmall)
             if(course.temporary)Text("临时课程",style=MaterialTheme.typography.labelSmall)
         }
     }

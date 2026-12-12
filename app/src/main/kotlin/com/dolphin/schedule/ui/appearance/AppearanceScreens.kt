@@ -74,7 +74,7 @@ fun NativeBackgroundScreen(data: AppData,controller: BackgroundController,reduce
                     Text("让日常，合你的心意。",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     Surface(shape=ContinuousCornerShape(12.dp),color=MaterialTheme.colorScheme.surface) { Text("课程与安排",Modifier.fillMaxWidth().padding(12.dp),style=MaterialTheme.typography.labelMedium) }
                     Spacer(Modifier.weight(1f))
-                    Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Row(Modifier.fillMaxWidth().padding(9.dp),horizontalArrangement=Arrangement.SpaceBetween) { MainTab.entries.forEach { TabSymbol(it,Modifier.size(17.dp)) } } }
+                    Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Row(Modifier.fillMaxWidth().padding(9.dp),horizontalArrangement=Arrangement.SpaceBetween) { com.dolphin.schedule.ui.navigation.dockTabs.forEach { TabSymbol(it,Modifier.size(17.dp)) } } }
                 }
             }
             Text(if(active)"正在使用自定义图片" else "正在使用主题底色",style=MaterialTheme.typography.titleSmall)

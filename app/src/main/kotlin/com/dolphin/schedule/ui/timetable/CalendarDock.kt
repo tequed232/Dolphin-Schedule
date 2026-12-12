@@ -1,71 +1,61 @@
 package com.dolphin.schedule.ui.timetable
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.*
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
-import com.dolphin.schedule.R
+import androidx.compose.ui.semantics.*
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.ui.*
-import com.dolphin.schedule.ui.common.*
-import com.dolphin.schedule.ui.navigation.TabSymbol
+import com.dolphin.schedule.ui.navigation.CapsuleNavigation
 
 @Composable
-internal fun CalendarDock(model: DolphinViewModel,data: AppData,reduced: Boolean) {
-    val grid=model.tab==MainTab.GRID
-    val tasks=!grid && model.calendarMode==CalendarMode.TASKS
-    var menu by remember { mutableStateOf(false) }
-    val colors=MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().testTag("capsule-navigation"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        val alternate=if(grid)MainTab.LIST else MainTab.GRID
-        Surface(onClick={ if(grid)model.showCalendar(CalendarMode.DAY) else model.select(MainTab.GRID) },
-            modifier=Modifier.size(56.dp).semantics { contentDescription=alternate.title },shape=CircleShape,color=colors.surfaceContainer,shadowElevation=3.dp) {
-            Box(contentAlignment=Alignment.Center) { TabSymbol(alternate,Modifier.size(25.dp)) }
+internal fun CalendarDock(model: DolphinViewModel,reduced: Boolean) {
+    CapsuleNavigation(model.tab,model::select,Modifier.fillMaxWidth(),reduced,onToday={
+        if(model.tab==MainTab.SETTINGS || model.tab==MainTab.SEARCH)model.showCalendar(CalendarMode.DAY)
+        model.returnToday()
+    })
+}
+
+@Composable
+internal fun ViewPicker(model: DolphinViewModel,enabled: Boolean=true) {
+    var open by remember { mutableStateOf(false) }
+    val current=model.calendarMode
+    val label=when(current) {
+        CalendarMode.DAY,CalendarMode.GRID -> "按节次"
+        CalendarMode.TIME,CalendarMode.WEEK -> "按时间"
+        CalendarMode.AGENDA -> "按日程"
+        CalendarMode.TASKS -> "待办"
+        CalendarMode.MONTH -> return
+    }
+    Box {
+        TextButton(onClick={open=true},enabled=enabled,contentPadding=PaddingValues(horizontal=4.dp),
+            modifier=Modifier.semantics { contentDescription="切换视图" }) {
+            Text(label,maxLines=1)
+            HomeSymbol(HomeIcon.NEXT,Modifier.size(18.dp).rotate(90f))
         }
-        Surface(Modifier.weight(1f).height(60.dp),shape=CircleShape,color=colors.surfaceContainer,shadowElevation=3.dp) {
-            Row(Modifier.padding(4.dp)) {
-                listOf(false,true).forEach { task ->
-                    val active=task==tasks
-                    val tint by animateColorAsState(if(active)colors.primary else colors.onSurfaceVariant,tween(if(reduced)0 else DolphinMotion.SELECTION))
-                    Surface(selected=active,onClick={
-                        when {
-                            task -> model.showCalendar(CalendarMode.TASKS)
-                            tasks -> model.returnToCalendar()
-                            else -> menu=true
-                        }
-                    },modifier=Modifier.weight(1f).fillMaxHeight().semantics {
-                        contentDescription=if(task)"待办" else if(grid)"平铺" else "列表"
-                        role=Role.Tab
-                    },shape=CircleShape,color=if(active)colors.primaryContainer else Color.Transparent,contentColor=tint) {
-                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                            DolphinSymbol(if(task)R.drawable.ms_event_note else R.drawable.ms_calendar_month,Modifier.size(21.dp))
-                            Text(if(task)"待办" else "日历 ▾",style=MaterialTheme.typography.labelSmall,maxLines=1)
-                        }
-                    }
-                }
-            }
-            DropdownMenu(menu,{menu=false}) {
-                CalendarMode.entries.filter { it!=CalendarMode.TASKS }.forEach { mode ->
-                    DropdownMenuItem(text={Text(mode.title)},onClick={menu=false;model.showCalendar(mode)})
-                }
-                DropdownMenuItem(text={Text("平铺排课")},onClick={menu=false;model.select(MainTab.GRID)})
+        DropdownMenu(open,{open=false}) {
+            CalendarMode.entries.filter { it.owner==current.owner }.forEach { mode ->
+                DropdownMenuItem(text={Text(mode.title,color=if(mode==current)MaterialTheme.colorScheme.primary else LocalContentColor.current)},
+                    onClick={open=false;model.showCalendar(mode)})
             }
         }
-        Surface(onClick={
-            if(tasks)model.taskEdit=DayTask(date=model.selectedDate.toString(),title="")
-            else model.startEdit(data,inline=true)
-        },modifier=Modifier.size(56.dp).semantics { contentDescription=if(tasks)"添加待办" else "添加课程" },
-            shape=CircleShape,color=colors.primary,contentColor=colors.onPrimary,shadowElevation=3.dp) {
-            Box(contentAlignment=Alignment.Center) { HomeSymbol(HomeIcon.ADD,Modifier.size(28.dp)) }
-        }
+    }
+}
+
+@Composable
+internal fun QuickTools(data: AppData,model: DolphinViewModel,enabled: Boolean=true) {
+    val tasks=model.tab==MainTab.LIST && model.calendarMode==CalendarMode.TASKS
+    IconButton(onClick={model.select(MainTab.SEARCH)},enabled=enabled,modifier=Modifier.semantics { contentDescription="搜索" }) {
+        com.dolphin.schedule.ui.navigation.TabSymbol(MainTab.SEARCH,Modifier.size(23.dp))
+    }
+    FilledIconButton(onClick={
+        if(tasks)model.taskEdit=DayTask(date=model.selectedDate.toString(),title="")
+        else model.startEdit(data,inline=true)
+    },enabled=enabled,modifier=Modifier.semantics { contentDescription=if(tasks)"添加待办" else "添加课程" }) {
+        HomeSymbol(HomeIcon.ADD)
     }
 }
 

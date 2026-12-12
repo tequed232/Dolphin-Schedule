@@ -7,7 +7,6 @@ import android.icu.util.Calendar
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import com.dolphin.schedule.ui.common.ContinuousCornerShape
@@ -34,6 +33,11 @@ import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlin.math.abs
+
+// 跨标签复用日期文字。日期换算固定使用上海时区，与课表和用户设置无关。
+private val lunarLabels=object: android.util.LruCache<LocalDate,String>(128) {
+    override fun create(key: LocalDate)=lunar(key)
+}
 
 private fun lunar(date: LocalDate): String {
     val cal=ChineseCalendar(android.icu.util.TimeZone.getTimeZone("Asia/Shanghai"))
@@ -82,7 +86,8 @@ internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp
                 Text("${visible.year}年${visible.monthValue}月",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                 Text(mode.title+" · "+if(week in 1..data.schedule.term.weeks)"第 $week 周" else "学期外",style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
             }
-            QuickTools(model)
+            if(!monthly)ViewPicker(model)
+            QuickTools(data,model)
         }
         if(monthly) {
             var anchor by rememberSaveable { mutableStateOf(date.toString()) }
@@ -150,8 +155,8 @@ private fun DateCell(day: LocalDate,model: DolphinViewModel,data: AppData,modifi
     },horizontalAlignment=Alignment.CenterHorizontally) {
         Column(Modifier.background(if(selected)colors.primaryContainer else Color.Transparent,CircleShape).sizeIn(minWidth=42.dp,minHeight=48.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-            Text(day.dayOfMonth.toString(),fontWeight=FontWeight.Bold,fontSize=18.sp,color=when { selected -> colors.onPrimaryContainer;day==LocalDate.now() -> colors.secondary;else -> colors.onSurface })
-            Text(remember(day) { lunar(day) },fontSize=10.sp,lineHeight=13.sp,maxLines=1,color=if(selected)colors.onPrimaryContainer else colors.onSurfaceVariant)
+            Text(day.dayOfMonth.toString(),fontWeight=if(selected || day==LocalDate.now())FontWeight.Bold else FontWeight.Medium,fontSize=18.sp,color=when { selected -> colors.onPrimaryContainer;day==LocalDate.now() -> colors.secondary;else -> colors.onSurface })
+            Text(lunarLabels.get(day).orEmpty(),fontSize=10.sp,lineHeight=13.sp,maxLines=1,color=if(selected)colors.onPrimaryContainer else colors.onSurfaceVariant)
         }
         val total=courses.size+tasks
         if(month) {
@@ -227,16 +232,14 @@ private fun Timeline(data: AppData,model: DolphinViewModel,days: List<LocalDate>
 @Composable
 private fun EventTile(course: Course,schedule: Schedule,modifier: Modifier,narrow: Boolean,click: ()->Unit,hold: ()->Unit) {
     val palette=coursePalette(course.color)
-    val source=remember(course.id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    Surface(modifier.combinedClickable(interactionSource=source,indication=null,onClick=click,onLongClick=hold)
-        .coursePressScale(pressed),shape=ContinuousCornerShape(if(narrow)6.dp else 16.dp),color=palette.first,contentColor=palette.second) {
+    val (title,detail,caption)=com.dolphin.schedule.ui.common.eventInk(palette.second)
+    Surface(modifier.courseHold(course.id,click,hold),shape=ContinuousCornerShape(if(narrow)6.dp else 16.dp),color=palette.first,contentColor=palette.second) {
         Row(Modifier.padding(if(narrow)3.dp else 10.dp)) {
             if(!narrow)Box(Modifier.fillMaxHeight().width(3.dp).background(palette.second,CircleShape))
             Column(Modifier.padding(start=if(narrow)0.dp else 10.dp)) {
-                Text(course.name,fontSize=if(narrow)11.sp else 16.sp,lineHeight=if(narrow)14.sp else 22.sp,fontWeight=FontWeight.SemiBold,maxLines=if(narrow)6 else 2,overflow=TextOverflow.Ellipsis)
-                Text(course.times(schedule),fontSize=if(narrow)10.sp else 13.sp,lineHeight=if(narrow)13.sp else 18.sp)
-                if(course.room.isNotBlank())Text(course.room,fontSize=if(narrow)10.sp else 13.sp,lineHeight=if(narrow)13.sp else 18.sp)
+                Text(course.name,color=title,fontSize=if(narrow)11.sp else 16.sp,lineHeight=if(narrow)14.sp else 22.sp,fontWeight=FontWeight.SemiBold,maxLines=if(narrow)6 else 2,overflow=TextOverflow.Ellipsis)
+                Text(course.times(schedule),color=detail,fontWeight=FontWeight.Medium,fontSize=if(narrow)10.sp else 13.sp,lineHeight=if(narrow)13.sp else 18.sp)
+                if(course.room.isNotBlank())Text(course.room,color=caption,fontSize=if(narrow)10.sp else 13.sp,lineHeight=if(narrow)13.sp else 18.sp)
             }
         }
     }

@@ -53,10 +53,19 @@ class NativeFlowTest {
     @After fun restoreEmulatorData() {
         if(::original.isInitialized)runBlocking { repository.update { original } }
     }
-    @Test fun capsuleRoutesToSearchAndNativeCourseChangesPersist() {
+    @Test fun searchReturnsToTheGridAfterRecreation() {
+        compose.onNodeWithContentDescription("平铺").performClick()
+        compose.onNodeWithContentDescription("搜索").performClick()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("搜索").assertIsDisplayed()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithContentDescription("平铺").assertIsSelected()
+    }
+    @Test fun headerSearchAndNativeCourseChangesPersist() {
         compose.onAllNodesWithText("算法基础").onFirst().assertIsDisplayed()
         compose.onNodeWithTag("capsule-navigation").assertWidthIsEqualTo(320.dp)
-        compose.onNodeWithContentDescription("搜索").performClick().assertIsSelected()
+        compose.onNodeWithContentDescription("搜索").performClick()
+        compose.onNodeWithText("搜索").assertIsDisplayed()
         compose.onNodeWithText("课程、教师或教室").performTextInput("A101")
         compose.onNodeWithText("算法基础").performClick()
         compose.onNodeWithText("编辑课程").performClick()
@@ -64,7 +73,7 @@ class NativeFlowTest {
         compose.onNodeWithText("保存",useUnmergedTree=true).performClick()
         compose.waitUntil(10_000) { (repository.state.value as? RepositoryState.Ready)?.snapshot?.data?.schedule?.courses?.firstOrNull { it.id=="native-test-algorithms" }?.teacher=="原生编辑教师" && !model.busy }
         compose.activityRule.scenario.recreate()
-        compose.onNodeWithContentDescription("搜索").assertIsSelected()
+        compose.onNodeWithText("搜索").assertIsDisplayed()
         compose.onNodeWithText("原生编辑教师").assertIsDisplayed()
         saveScreen("native-search.png")
     }

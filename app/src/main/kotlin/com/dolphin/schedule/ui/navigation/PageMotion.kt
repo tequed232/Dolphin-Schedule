@@ -34,6 +34,7 @@ internal fun rememberPageMotion(current: PageLocation,reduced: Boolean,previewCo
     }
     return Modifier.graphicsLayer {
         translationX=12.dp.toPx()*offset.value
-        alpha=1f-.12f*kotlin.math.abs(offset.value)
+        // 主标签只平移，避免整张课表在每帧混合时创建离屏缓冲。
+        if(current.depth>0)alpha=1f-.12f*kotlin.math.abs(offset.value)
     }
 }
