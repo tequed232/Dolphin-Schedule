@@ -185,6 +185,16 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
             DisposableEffect(page,horizontal) { scrolls[page]=horizontal;onDispose { if(scrolls[page]===horizontal)scrolls.remove(page) } }
             BoxWithConstraints(Modifier.padding(horizontal=20.dp)) {
             val columnWidth=maxOf(64.dp,(maxWidth-52.dp)/5)
+            val selectedIndex=days.indexOf(model.selectedDate)
+            val density=LocalDensity.current
+            val viewport=maxWidth-52.dp
+            LaunchedEffect(selectedIndex,viewport) {
+                if(selectedIndex>=0) {
+                    val left=with(density) { (columnWidth*selectedIndex).roundToPx() }
+                    val min=with(density) { (columnWidth*(selectedIndex+1)-viewport).roundToPx() }.coerceIn(0,left)
+                    horizontal.scrollTo(horizontal.value.coerceIn(min,left))
+                }
+            }
             Column {
                 Row(Modifier.fillMaxWidth()) {
                     Surface(Modifier.width(52.dp).height(56.dp).padding(2.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) { Box(contentAlignment=Alignment.Center) { Text("${monday.monthValue}月",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) } }
