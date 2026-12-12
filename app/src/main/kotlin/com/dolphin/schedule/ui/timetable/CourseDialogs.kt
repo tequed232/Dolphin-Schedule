@@ -95,13 +95,16 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
     var day by rememberSaveable { mutableIntStateOf(seed.day) }
     var start by rememberSaveable { mutableIntStateOf(seed.start) }
     var end by rememberSaveable { mutableIntStateOf(seed.end) }
-    var weeks by rememberSaveable { mutableStateOf(compactWeeks(seed.weeks)) }
+    var weeks by rememberSaveable { mutableStateOf(seed.weeks.sorted().toIntArray()) }
     var temporary by rememberSaveable { mutableStateOf(seed.temporary) }
     var date by rememberSaveable { mutableStateOf(seed.specificDate ?: model.selectedDate.toString()) }
     var color by rememberSaveable { mutableStateOf(seed.color) }
     var fieldError by rememberSaveable { mutableStateOf<String?>(null) }
     var discard by rememberSaveable { mutableStateOf(false) }
-    val dirty=name!=seed.name || teacher!=seed.teacher || room!=seed.room || notes!=seed.notes || day!=seed.day || start!=seed.start || end!=seed.end || weeks!=compactWeeks(seed.weeks) || temporary!=seed.temporary || color!=seed.color || (temporary && date!=seed.specificDate)
+    val validDate=remember(date,data.schedule.term.startDate) {
+        runCatching { LocalDate.parse(date.trim()).let { it.year in 1900..9999 && weekOf(it,data.schedule.term.startDate) in 1..999 } }.getOrDefault(false)
+    }
+    val dirty=name!=seed.name || teacher!=seed.teacher || room!=seed.room || notes!=seed.notes || day!=seed.day || start!=seed.start || end!=seed.end || weeks.toList()!=seed.weeks.sorted() || temporary!=seed.temporary || color!=seed.color || (temporary && date!=seed.specificDate)
     fun close() { if(model.busy)return;if(dirty)discard=true else model.cancelEdit() }
     val editor: @Composable (Modifier) -> Unit = { modifier ->
         val predictiveBack=rememberPredictivePageBack(enabled=true,route=plan.seed.id) { close() }
@@ -110,12 +113,12 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
             contentWindowInsets=if(plan.inline)WindowInsets(0,0,0,0) else insets,
             topBar={Row(Modifier.windowInsetsPadding(if(plan.inline)WindowInsets(0,0,0,0) else insets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick={close()},enabled=!model.busy) { Text("取消") }
-                Text(if(plan.original==null)"添加课程" else "编辑课程",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
-                Button(enabled=!model.busy,onClick={
+                Text(if(plan.original==null)"添加课程" else "编辑课程",Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                Button(enabled=!model.busy && name.isNotBlank() && (!temporary || validDate),onClick={
                     runCatching {
                         val parsedDate=if(temporary) LocalDate.parse(date.trim()).also { require(it.year in 1900..9999) { "日期超出范围" } } else null
                         val parsedWeeks=if(temporary)listOf(weekOf(parsedDate!!,data.schedule.term.startDate)).also { require(it.single() in 1..999) { "指定日期应在开学后的第 1～999 周内" } }
-                            else if(weeks.isBlank() && seed.weeks.isEmpty())emptyList() else parseWeeks(weeks,maxOf(data.schedule.term.weeks,seed.weeks.maxOrNull() ?: 1))
+                            else weeks.toList()
                         val updated=seed.copy(name=name.trim(),teacher=teacher.trim(),room=room.trim(),notes=notes.trim(),day=parsedDate?.dayOfWeek?.value ?: day,start=start,end=end,weeks=parsedWeeks,color=color,temporary=temporary,specificDate=parsedDate?.toString())
                         validateSchedule(data.schedule.copy(courses=listOf(updated)))
                         fieldError=null;model.saveCourse(updated)
@@ -124,40 +127,47 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
             } },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                EditorField("课程名称",name,{name=it},300)
-                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(teacher,{teacher=it.take(500)},Modifier.weight(1f),label={Text("教师")},singleLine=true,shape=RoundedCornerShape(16.dp))
-                    OutlinedTextField(room,{room=it.take(500)},Modifier.weight(1f),label={Text("教室")},singleLine=true,shape=RoundedCornerShape(16.dp))
+                val fields=TextFieldDefaults.colors(focusedContainerColor=MaterialTheme.colorScheme.surface,unfocusedContainerColor=MaterialTheme.colorScheme.surface,focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent)
+                Surface(shape=RoundedCornerShape(22.dp)) {
+                    Column {
+                        TextField(name,{name=it.take(300)},Modifier.fillMaxWidth(),label={Text("课程名称")},textStyle=MaterialTheme.typography.headlineSmall,colors=fields,singleLine=true)
+                        HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                        Row {
+                            TextField(teacher,{teacher=it.take(500)},Modifier.weight(1f),label={Text("教师")},singleLine=true,colors=fields)
+                            TextField(room,{room=it.take(500)},Modifier.weight(1f),label={Text("教室")},singleLine=true,colors=fields)
+                        }
+                    }
                 }
                 if(!plan.layoutFields) {
+                Surface(shape=RoundedCornerShape(22.dp)) {
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
-                    Row(Modifier.padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("指定日期",style=MaterialTheme.typography.titleSmall);Text("只在选定的一天上课",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) };Switch(checked=temporary,onCheckedChange={temporary=it}) }
+                    Row(Modifier.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("指定日期",style=MaterialTheme.typography.titleSmall);Text("只在选定的一天上课",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) };Switch(checked=temporary,onCheckedChange={temporary=it}) }
                 }
-                if(temporary)EditorField("上课日期 · YYYY-MM-DD",date,{date=it},10)
+                if(temporary) {
+                    EditorField("上课日期 · YYYY-MM-DD",date,{date=it},10)
+                    if(!validDate)Text("请输入开学后第 1–999 周内的日期",color=MaterialTheme.colorScheme.error)
+                }
                 else {
                     Text("上课星期",style=MaterialTheme.typography.titleSmall)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                        (1..7).forEach { value -> Surface(selected=day==value,onClick={day=value},modifier=Modifier.sizeIn(minWidth=40.dp,minHeight=48.dp),shape=CircleShape,color=if(day==value)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
+                        (1..7).forEach { value -> Surface(selected=day==value,onClick={day=value},modifier=Modifier.weight(1f).height(48.dp).padding(horizontal=1.dp),shape=CircleShape,color=if(day==value)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
                             Box(contentAlignment=Alignment.Center) { Text("一二三四五六日"[value-1].toString()) }
                         } }
                     }
-                    EditorField("上课周次",weeks,{weeks=it},3000)
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        listOf("整学期" to "每周","单周" to "单周","双周" to "双周").forEach { (label,value) -> AssistChip(onClick={weeks=value},label={Text(label)}) }
-                    }
-                    Text("可填写 1-8;10;12-18，或 1-19单",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    WeekPicker(weeks.toList(),data.schedule.term.weeks) { weeks=it.toIntArray() }
                 }
-                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    PeriodMenu("开始节次",start,data.schedule,Modifier.weight(1f)) { start=it;if(end<it)end=it }
-                    PeriodMenu("结束节次",end,data.schedule,Modifier.weight(1f)) { end=it;if(start>it)start=it }
+                HorizontalDivider()
+                PeriodRange(data.schedule.periods,start,end) { a,b -> start=a;end=b }
+                }
                 }
                 }
                 Text("课程颜色",style=MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { COURSE_COLORS.forEachIndexed { index,value ->
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)) { COURSE_COLORS.forEachIndexed { index,value ->
                     val palette=coursePalette(value)
                     Surface(selected=color==value,onClick={color=value},modifier=Modifier.size(48.dp).semantics { contentDescription=listOf("鼠尾草绿","薰衣草紫","蜜桃橙","雾蓝","玫瑰粉")[index] },color=palette.first,contentColor=palette.second,shape=CircleShape,border=if(color==value)BorderStroke(2.dp,MaterialTheme.colorScheme.primary) else null) { Box(contentAlignment=Alignment.Center) { if(color==value)Text("✓") } }
                 } }
-                OutlinedTextField(notes,{notes=it.take(10000)},Modifier.fillMaxWidth(),label={Text("备注")},minLines=3,shape=RoundedCornerShape(16.dp))
+                TextField(notes,{notes=it.take(10000)},Modifier.fillMaxWidth(),label={Text("备注")},colors=fields,minLines=3,shape=RoundedCornerShape(16.dp))
                 fieldError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
             }
         }
@@ -187,13 +197,4 @@ internal fun EditorField(label: String,value: String,onChange: (String)->Unit,li
     OutlinedTextField(value,{onChange(it.take(limit))},modifier.fillMaxWidth(),label={Text(label)},singleLine=true,shape=RoundedCornerShape(16.dp))
 }
 
-@Composable
-private fun PeriodMenu(label: String,value: Int,schedule: Schedule,modifier: Modifier,onSelect: (Int)->Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier) {
-        OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),contentPadding=PaddingValues(14.dp)) {
-            Column { Text(label,style=MaterialTheme.typography.labelMedium);Text(schedule.periods.getOrNull(value-1)?.let { "第 ${periodLabel(it,value-1)} 节" } ?: "第 $value 节",style=MaterialTheme.typography.titleSmall) }
-        }
-        DropdownMenu(expanded,onDismissRequest={expanded=false}) { schedule.periods.forEachIndexed { index,p -> DropdownMenuItem(text={Text("第 ${periodLabel(p,index)} 节 · ${p.start}")},onClick={onSelect(index+1);expanded=false}) } }
-    }
-}
+
