@@ -1,7 +1,7 @@
 package com.dolphin.schedule.ui.importing
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,7 +16,7 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 fun AcademicPendingBanner(onOpen: ()->Unit) {
-    Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.secondaryContainer,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)) {
+    Surface(shape=ContinuousCornerShape(16.dp),color=MaterialTheme.colorScheme.secondaryContainer,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)) {
         TextButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()) { Text("有一份教务结果待核对 · 查看") }
     }
 }
@@ -27,7 +27,7 @@ internal fun AcademicCheckSettings(data: AppData,model: DolphinViewModel) {
     val context=LocalContext.current
     val ready=data.academicImport!=null
     val checking=data.academicCheck.status=="checking" && runCatching { Instant.now().epochSecond-Instant.parse(data.academicCheck.checkedAt).epochSecond in 0..89 }.getOrDefault(false)
-    Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
+    Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text("教务更新检查",style=MaterialTheme.typography.titleMedium)
             Text(if(ready)"先在教务页面勾选记住登录。系统会按网络和省电情况安排检查，变化只在 App 内提示。" else "完成一次本校教务导入后，可启用只读周期检查。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)

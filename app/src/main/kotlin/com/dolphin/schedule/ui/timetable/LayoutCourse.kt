@@ -10,7 +10,7 @@ import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -128,7 +128,7 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
             CustomAccessibilityAction("向下一节移动") { step(LayoutEdge.MOVE,0,stepDistance(1)) },
         )
     }) {
-        val shape=RoundedCornerShape((16f+4f*lift.value).dp)
+        val shape=ContinuousCornerShape((16f+4f*lift.value).dp)
         CourseCard(if(shown.name.isBlank())shown.copy(name="临时课程草稿") else shown,schedule,{ activate() },Modifier.fillMaxSize().coursePressScale(pressing).graphicsLayer {
             // 只抬升绘制内容，触点与吸附计算仍使用原始课表坐标。
             this.shape=shape
@@ -157,7 +157,7 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
                     Box(Modifier.size(28.dp,8.dp).graphicsLayer {
                         alpha=lift.value
                         translationY=(if(start)5.dp else (-5).dp).toPx()*(1f-lift.value) - 2.dp.toPx()*lift.value
-                    }.background(MaterialTheme.colorScheme.primary,RoundedCornerShape(8.dp)))
+                    }.background(MaterialTheme.colorScheme.primary,ContinuousCornerShape(8.dp)))
                 }
             }
         }
@@ -167,7 +167,7 @@ internal fun LayoutCourse(course: Course,schedule: Schedule,date: LocalDate,rows
 @Composable
 internal fun LayoutEditToolbar(controller: LayoutController,onEditFields: ()->Unit) {
     val enabled=!controller.busy && controller.dragEdge==null
-    Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,shadowElevation=4.dp) {
+    Surface(shape=ContinuousCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,shadowElevation=4.dp) {
         Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
             val padding=PaddingValues(horizontal=4.dp)
             TextButton(controller::exit,Modifier.weight(1f),enabled=enabled,contentPadding=padding) { Text("取消") }

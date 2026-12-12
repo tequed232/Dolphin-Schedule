@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -33,7 +33,7 @@ fun NativeWelcomeScreen(busy: Boolean,onImport: ()->Unit,onManual: ()->Unit,onCo
         Spacer(Modifier.height(24.dp))
         Text("Dolphin\nSchedule",style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Bold)
         Text("从容安排每一天",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
-        Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surface) {
+        Surface(shape=ContinuousCornerShape(28.dp),color=MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("课表留在本机",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
                 Text("课程、教材和自选背景保存在这台设备。你可以在设置中导出备份，换机时再恢复。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -95,7 +95,7 @@ fun NativeAboutScreen(onGuide: ()->Unit,onUpdates: ()->Unit,onMessage: (String)-
         } }
         item { Text("开源许可",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold) }
         items(SupportDocument.entries,key={it.name}) { entry ->
-            Surface(onClick={document=entry.name},modifier=Modifier.fillMaxWidth().testTag("about-license-${entry.name}"),shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surface) {
+            Surface(onClick={document=entry.name},modifier=Modifier.fillMaxWidth().testTag("about-license-${entry.name}"),shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
                 Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) { Text(entry.title,style=MaterialTheme.typography.titleMedium);Text(entry.description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) };Text("›") }
             }
         }
@@ -129,7 +129,7 @@ private fun SupportDocumentDialog(document: SupportDocument,onClose: ()->Unit) {
 
 @Composable
 private fun SupportCard(content: @Composable ColumnScope.()->Unit) {
-    Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content) }
+    Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content) }
 }
 
 private fun openSupportLink(context: android.content.Context,url: String,onMessage: (String)->Unit) {

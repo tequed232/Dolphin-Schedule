@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,7 +51,7 @@ internal fun BookCover(url: String?,description: String,modifier: Modifier=Modif
         value=null
         if(url!=null)value=withContext(Dispatchers.Default) { LocalImages.bitmap(url)?.asImageBitmap() }
     }
-    Surface(modifier.clip(RoundedCornerShape(12.dp)),color=MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(12.dp)) {
+    Surface(modifier.clip(ContinuousCornerShape(12.dp)),color=MaterialTheme.colorScheme.surfaceVariant,shape=ContinuousCornerShape(12.dp)) {
         val current=image
         if(current!=null)Image(current,description,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         else Box(contentAlignment=Alignment.Center) { Text("书",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -60,7 +60,7 @@ internal fun BookCover(url: String?,description: String,modifier: Modifier=Modif
 
 @Composable
 internal fun BookCard(book: Book,modifier: Modifier=Modifier,onClick: ()->Unit) {
-    Surface(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(onClick=onClick,modifier=modifier,shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
         Row(Modifier.padding(14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.CenterVertically) {
             BookCover(book.cover,"${book.title}封面",Modifier.width(58.dp).height(78.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -86,7 +86,7 @@ fun NativeBooksScreen(data: AppData,model: DolphinViewModel) {
                 }
             }
         }
-        if(data.books.isEmpty())item { Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        if(data.books.isEmpty())item { Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text("还没有标记教材",style=MaterialTheme.typography.titleMedium)
             Text("从课程详情填写书名，或拍照、选图添加本地封面。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick={model.open(NativePage.MANAGE)}) { Text("选择一门课程") }
@@ -120,10 +120,10 @@ fun NativeBookEditor(controller: BookController,settings: Preferences=Preference
                         Text("封面只保存在本机\n请核对教材名称与版次",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                OutlinedTextField(d.value.title,{controller.patch("title",it)},Modifier.fillMaxWidth().testTag("book-title"),label={Text("书名")},enabled=!controller.busy,singleLine=true,shape=RoundedCornerShape(16.dp))
-                OutlinedTextField(d.value.publisher,{controller.patch("publisher",it)},Modifier.fillMaxWidth().testTag("book-publisher"),label={Text("出版社")},enabled=!controller.busy,singleLine=true,shape=RoundedCornerShape(16.dp))
-                OutlinedTextField(d.value.edition,{controller.patch("edition",it)},Modifier.fillMaxWidth().testTag("book-edition"),label={Text("版次")},enabled=!controller.busy,singleLine=true,shape=RoundedCornerShape(16.dp))
-                OutlinedTextField(d.value.text,{controller.patch("text",it)},Modifier.fillMaxWidth().testTag("book-text"),label={Text("封面文字（可选）")},enabled=!controller.busy,minLines=2,shape=RoundedCornerShape(16.dp))
+                OutlinedTextField(d.value.title,{controller.patch("title",it)},Modifier.fillMaxWidth().testTag("book-title"),label={Text("书名")},enabled=!controller.busy,singleLine=true,shape=ContinuousCornerShape(16.dp))
+                OutlinedTextField(d.value.publisher,{controller.patch("publisher",it)},Modifier.fillMaxWidth().testTag("book-publisher"),label={Text("出版社")},enabled=!controller.busy,singleLine=true,shape=ContinuousCornerShape(16.dp))
+                OutlinedTextField(d.value.edition,{controller.patch("edition",it)},Modifier.fillMaxWidth().testTag("book-edition"),label={Text("版次")},enabled=!controller.busy,singleLine=true,shape=ContinuousCornerShape(16.dp))
+                OutlinedTextField(d.value.text,{controller.patch("text",it)},Modifier.fillMaxWidth().testTag("book-text"),label={Text("封面文字（可选）")},enabled=!controller.busy,minLines=2,shape=ContinuousCornerShape(16.dp))
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick={ if(controller.prepareAlbum())runCatching { album.launch(arrayOf("image/*")) }.onFailure { controller.mediaLaunchFailed(false) } },enabled=!controller.busy) { Text("从相册选图") }
                     OutlinedButton(onClick={ controller.prepareCamera()?.let { uri -> runCatching { camera.launch(uri) }.onFailure { controller.mediaLaunchFailed(true) } } },enabled=!controller.busy) { Text("拍摄封面") }

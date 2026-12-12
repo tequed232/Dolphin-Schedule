@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,16 +51,16 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
     val currentWeek=weekOf(LocalDate.now(),data.schedule.term.startDate)==week
     val browsingEnabled=!weekly || model.layout.selectedId==null
     val colors=MaterialTheme.colorScheme
-    Surface(color=if(weekly)colors.surface else androidx.compose.ui.graphics.Color.Transparent,shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth().testTag("home-header")) {
+    Surface(color=if(weekly)colors.surface else androidx.compose.ui.graphics.Color.Transparent,shape=ContinuousCornerShape(24.dp),modifier=Modifier.fillMaxWidth().testTag("home-header")) {
         Column(Modifier.padding(if(weekly)8.dp else 0.dp),verticalArrangement=Arrangement.spacedBy(if(weekly)0.dp else 4.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick={calendar=true},enabled=browsingEnabled,modifier=Modifier.weight(1f).semantics { contentDescription="打开月历" },shape=RoundedCornerShape(0.dp),contentPadding=PaddingValues(vertical=6.dp),colors=ButtonDefaults.textButtonColors(contentColor=colors.onSurface)) {
+                TextButton(onClick={calendar=true},enabled=browsingEnabled,modifier=Modifier.weight(1f).semantics { contentDescription="打开月历" },shape=ContinuousCornerShape(0.dp),contentPadding=PaddingValues(vertical=6.dp),colors=ButtonDefaults.textButtonColors(contentColor=colors.onSurface)) {
                     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             if(!weekly)Image(
                                 painter=painterResource(R.drawable.app_icon),
                                 contentDescription=null,
-                                modifier=Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)),
+                                modifier=Modifier.size(28.dp).clip(ContinuousCornerShape(8.dp)),
                             )
                             Text(if(weekly)(if(week in 1..data.schedule.term.weeks)"第 $week 周" else "学期外")+" ${WeekNames[date.dayOfWeek.value-1]}" else date.format(DateTimeFormatter.ofPattern("M月d日")),fontSize=if(weekly)20.sp else 30.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                         }
@@ -103,7 +103,7 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
     val date=model.selectedDate
     val range=remember(data.settings.showWeekend,date.dayOfWeek.value>5) { DateStripRange(data.settings.showWeekend || date.dayOfWeek.value>5) }
     val index=range.indexOf(date)
-    Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth().testTag("home-date-panel")) {
+    Surface(shape=ContinuousCornerShape(28.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth().testTag("home-date-panel")) {
         Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text("${date.year} 年 ${date.monthValue} 月",Modifier.padding(start=6.dp),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
             BoxWithConstraints {
@@ -123,7 +123,7 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
                 LazyRow(state=scroll,horizontalArrangement=Arrangement.spacedBy(spacing),modifier=Modifier.fillMaxWidth().testTag("home-date-strip")) {
                     items(range.size,key={range.dateAt(it).toEpochDay()}) { i ->
                         val day=range.dateAt(i);val selected=day==date
-                        Surface(selected=selected,onClick={model.selectDate(day)},modifier=Modifier.width(width).heightIn(min=60.dp).semantics { contentDescription="${day.year}年${day.monthValue}月${day.dayOfMonth}日 ${WeekNames[day.dayOfWeek.value-1]}" },shape=RoundedCornerShape(20.dp),color=if(selected)MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,contentColor=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) {
+                        Surface(selected=selected,onClick={model.selectDate(day)},modifier=Modifier.width(width).heightIn(min=60.dp).semantics { contentDescription="${day.year}年${day.monthValue}月${day.dayOfMonth}日 ${WeekNames[day.dayOfWeek.value-1]}" },shape=ContinuousCornerShape(20.dp),color=if(selected)MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,contentColor=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) {
                             Column(Modifier.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)) {
                                 Text(WeekNames[day.dayOfWeek.value-1],style=MaterialTheme.typography.bodySmall)
                                 Text(day.dayOfMonth.toString().padStart(2,'0'),fontSize=22.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,color=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
@@ -146,12 +146,12 @@ internal fun NextCourseCard(value: HomeCourse,data: AppData,model: DolphinViewMo
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Surface(
         onClick={model.show(c,null,coordinates.courseDetailOrigin(color,24.dp))},
-        shape=RoundedCornerShape(24.dp),
+        shape=ContinuousCornerShape(24.dp),
         color=color,
         modifier=Modifier.fillMaxWidth().onGloballyPositioned { coordinates=it }.testTag("home-next-course"),
     ) {
         Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.primary) { Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) { HomeSymbol(HomeIcon.CLOCK) } }
+            Surface(shape=ContinuousCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.primary) { Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) { HomeSymbol(HomeIcon.CLOCK) } }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                 Text(value.title,color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium)
                 Text(c.name,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onPrimaryContainer,maxLines=2,overflow=TextOverflow.Ellipsis)

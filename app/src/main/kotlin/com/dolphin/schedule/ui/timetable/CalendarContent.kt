@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -155,7 +156,7 @@ private fun DateCell(day: LocalDate,model: DolphinViewModel,data: AppData,modifi
         val total=courses.size+tasks
         if(month) {
             val label=when { total==0 -> "";total>1 -> "还有${total}项";tasks>0 -> "待办";else -> courses.first().name }
-            Box(Modifier.fillMaxWidth().padding(1.dp).background(if(total==0)Color.Transparent else colors.secondaryContainer,RoundedCornerShape(5.dp)).padding(2.dp),contentAlignment=Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(1.dp).background(if(total==0)Color.Transparent else colors.secondaryContainer,ContinuousCornerShape(6.dp)).padding(2.dp),contentAlignment=Alignment.Center) {
                 Text(label,fontSize=9.sp,lineHeight=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=colors.onSecondaryContainer)
             }
         } else Box(Modifier.padding(top=4.dp).size(5.dp).background(if(total>0)colors.secondary else Color.Transparent,CircleShape))
@@ -214,7 +215,7 @@ private fun Timeline(data: AppData,model: DolphinViewModel,days: List<LocalDate>
             val minute=now.hour*60+now.minute
             if(data.settings.showCurrentTimeLine && now.toLocalDate() in days && minute in start..end) {
                 HorizontalDivider(Modifier.offset(y=y(minute)),thickness=2.dp,color=colors.secondary)
-                Text(now.toLocalTime().toString().take(5),Modifier.offset(y=y(minute)-9.dp).background(colors.secondary,RoundedCornerShape(5.dp)).padding(horizontal=2.dp),fontSize=10.sp,lineHeight=18.sp,color=colors.onSecondary)
+                Text(now.toLocalTime().toString().take(5),Modifier.offset(y=y(minute)-9.dp).background(colors.secondary,ContinuousCornerShape(6.dp)).padding(horizontal=2.dp),fontSize=10.sp,lineHeight=18.sp,color=colors.onSecondary)
             }
         }
         val missing=days.flatMap { day -> coursesOn(schedule,day).filter { schedule.periods[it.start-1].start.isBlank() || schedule.periods[it.end-1].end.isBlank() }.map { day to it } }
@@ -229,7 +230,7 @@ private fun EventTile(course: Course,schedule: Schedule,modifier: Modifier,narro
     val source=remember(course.id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     Surface(modifier.combinedClickable(interactionSource=source,indication=null,onClick=click,onLongClick=hold)
-        .coursePressScale(pressed),shape=RoundedCornerShape(if(narrow)6.dp else 16.dp),color=palette.first,contentColor=palette.second) {
+        .coursePressScale(pressed),shape=ContinuousCornerShape(if(narrow)6.dp else 16.dp),color=palette.first,contentColor=palette.second) {
         Row(Modifier.padding(if(narrow)3.dp else 10.dp)) {
             if(!narrow)Box(Modifier.fillMaxHeight().width(3.dp).background(palette.second,CircleShape))
             Column(Modifier.padding(start=if(narrow)0.dp else 10.dp)) {
@@ -283,7 +284,7 @@ private fun Agenda(data: AppData,model: DolphinViewModel,clearance: Dp,tasksOnly
             EventTile(c,schedule,Modifier.fillMaxWidth().height(IntrinsicSize.Min).graphicsLayer { alpha=if(past).65f else 1f },false,{model.show(c,date)},{model.startEdit(data,c,day=date,inline=true)})
         }
         items(tasks,key={"task-"+it.id}) { task ->
-            Surface(Modifier.fillMaxWidth().combinedClickable(onClick={model.taskEdit=task},onLongClick={model.taskEdit=task}),shape=RoundedCornerShape(18.dp)) {
+            Surface(Modifier.fillMaxWidth().combinedClickable(onClick={model.taskEdit=task},onLongClick={model.taskEdit=task}),shape=ContinuousCornerShape(20.dp)) {
                 Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
                     Checkbox(task.done,{ done -> model.change { old -> old.copy(tasks=old.tasks.map { if(it.id==task.id)it.copy(done=done) else it }) } },enabled=!model.busy)
                     Text(task.title,color=if(task.done)colors.onSurfaceVariant else colors.onSurface)

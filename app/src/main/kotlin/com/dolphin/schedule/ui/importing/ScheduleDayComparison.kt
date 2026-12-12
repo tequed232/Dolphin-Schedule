@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -102,7 +102,7 @@ private fun ComparisonCourse(course: Course?,schedule: Schedule,modifier: Modifi
         }
         return
     }
-    Surface(modifier,shape=RoundedCornerShape(14.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(modifier,shape=ContinuousCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(course.name,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold)
             Text(sectionDescription(course,schedule),style=MaterialTheme.typography.bodySmall)

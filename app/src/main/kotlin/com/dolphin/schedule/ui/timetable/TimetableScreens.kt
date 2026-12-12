@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -77,7 +77,7 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             else if(courses.isNotEmpty())item { Text(if(date==now.toLocalDate())"今天的课程已结束，辛苦啦。" else "点选课程，查看教材、教室与上课周次。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
             item { Column(Modifier.padding(top=8.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Surface(shape=RoundedCornerShape(9.dp),color=MaterialTheme.colorScheme.primaryContainer) {
+                    Surface(shape=ContinuousCornerShape(8.dp),color=MaterialTheme.colorScheme.primaryContainer) {
                         Box(Modifier.size(30.dp),contentAlignment=Alignment.Center) {
                             DolphinSymbol(R.drawable.ms_event_note,Modifier.size(18.dp),MaterialTheme.colorScheme.onPrimaryContainer)
                         }
@@ -91,7 +91,7 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             }.pointerInput(date) {
             detectHorizontalDragGestures(onDragStart={drag=0f},onDragCancel={drag=0f},onDragEnd={if(kotlin.math.abs(drag)>=threshold)model.moveDate(if(drag<0)1 else -1);drag=0f}) { change,amount -> change.consume();drag+=amount }
             },verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            if(courses.isEmpty())Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
+            if(courses.isEmpty())Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("今天的时间，由你安排",style=MaterialTheme.typography.titleMedium)
                     Text("长按空白节次或点右下角的加号添加课程。",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -196,12 +196,12 @@ fun NativeWeekScreen(data: AppData,model: DolphinViewModel,bottomClearance: andr
             }
             Column {
                 Row(Modifier.fillMaxWidth()) {
-                    Surface(Modifier.width(52.dp).height(56.dp).padding(2.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) { Box(contentAlignment=Alignment.Center) { Text("${monday.monthValue}月",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) } }
+                    Surface(Modifier.width(52.dp).height(56.dp).padding(2.dp),shape=ContinuousCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) { Box(contentAlignment=Alignment.Center) { Text("${monday.monthValue}月",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) } }
                     Row(Modifier.horizontalScroll(horizontal,enabled=false).testTag("week-days-$monday")) { days.forEach { date ->
                         val selectedDate=date==model.selectedDate
                         Column(Modifier.width(columnWidth).heightIn(min=48.dp).clickable(enabled=model.layout.selectedId==null) { model.selectDate(date) }.semantics { selected=selectedDate },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)) {
                             Text(WeekNames[date.dayOfWeek.value-1],style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                            Surface(modifier=Modifier.heightIn(min=28.dp).widthIn(min=32.dp),color=if(selectedDate)MaterialTheme.colorScheme.primary else Color.Transparent,contentColor=if(selectedDate)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,shape=RoundedCornerShape(11.dp)) {
+                            Surface(modifier=Modifier.heightIn(min=28.dp).widthIn(min=32.dp),color=if(selectedDate)MaterialTheme.colorScheme.primary else Color.Transparent,contentColor=if(selectedDate)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,shape=ContinuousCornerShape(12.dp)) {
                                 Box(contentAlignment=Alignment.Center) { Text(date.dayOfMonth.toString(),fontWeight=FontWeight.Bold,fontSize=20.sp) }
                             }
                         }
@@ -223,7 +223,7 @@ private class WeekBrowseGesture {
 }
 
 @Composable
-internal fun CourseCard(course: Course,schedule: Schedule,onClick: (CourseDetailOrigin?)->Unit,modifier: Modifier=Modifier,compact: Boolean=false,onLongClick: (() -> Unit)?=null,interactive: Boolean=true,contentPadding: PaddingValues=PaddingValues(horizontal=if(compact)6.dp else 16.dp,vertical=if(compact)8.dp else 16.dp),shape: Shape=RoundedCornerShape(if(compact)16.dp else 20.dp)) {
+internal fun CourseCard(course: Course,schedule: Schedule,onClick: (CourseDetailOrigin?)->Unit,modifier: Modifier=Modifier,compact: Boolean=false,onLongClick: (() -> Unit)?=null,interactive: Boolean=true,contentPadding: PaddingValues=PaddingValues(horizontal=if(compact)6.dp else 16.dp,vertical=if(compact)8.dp else 16.dp),shape: Shape=ContinuousCornerShape(if(compact)16.dp else 20.dp)) {
     val colors=coursePalette(course.color)
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val tracked = if (interactive) modifier.onGloballyPositioned { coordinates=it } else modifier
@@ -277,7 +277,7 @@ fun NativeSearchScreen(data: AppData,model: DolphinViewModel,bottomClearance: an
     val results=remember(query,data.schedule.courses) { val q=query.trim();data.schedule.courses.filter { q.isEmpty() || listOf(it.name,it.teacher,it.room).any { text -> text.contains(q,true) } }.sortedWith(compareBy<Course>{it.day}.thenBy { it.start }.thenBy { it.name }) }
     Column(Modifier.fillMaxSize().padding(horizontal=20.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical=16.dp),verticalAlignment=Alignment.CenterVertically) { Text("搜索",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={model.startEdit(data)}) { Text("添加课程") } }
-        OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),placeholder={Text("课程、教师或教室")},singleLine=true,shape=RoundedCornerShape(24.dp))
+        OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),placeholder={Text("课程、教师或教室")},singleLine=true,shape=ContinuousCornerShape(24.dp))
         Text("${results.size} 门课程",Modifier.padding(vertical=16.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp+bottomClearance)) {
             items(results,key={it.id}) { c ->

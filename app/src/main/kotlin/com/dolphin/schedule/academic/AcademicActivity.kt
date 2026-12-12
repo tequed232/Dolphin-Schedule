@@ -26,7 +26,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.BackEventCompat
 import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -154,7 +154,7 @@ open class AcademicActivity : ComponentActivity() {
                     setContent {
                         if(showPeriodWarning.value)DolphinTheme {
                             val error=MaterialTheme.colorScheme.error
-                            val shape=RoundedCornerShape(28.dp)
+                            val shape=ContinuousCornerShape(28.dp)
                             androidx.compose.material3.AlertDialog(
                                 onDismissRequest={showPeriodWarning.value=false},
                                 modifier=Modifier.border(1.dp,error,shape),

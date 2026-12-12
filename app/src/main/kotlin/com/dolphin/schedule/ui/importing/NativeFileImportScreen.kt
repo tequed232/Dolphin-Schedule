@@ -7,7 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,14 +33,14 @@ fun NativeFileImportScreen(data: AppData,files: FileImportController) {
     fun choose() { picker.launch(arrayOf("application/json","text/*","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream")) }
     LazyColumn(Modifier.fillMaxSize().testTag("file-import-list"),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         if(files.id==null && !files.busy) {
-            item { Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) { Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            item { Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) { Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("选择课表文件",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
                 Text("JSON、CSV、XLS 或 XLSX，最大 5 MB。",style=MaterialTheme.typography.bodyMedium)
                 Button(onClick={choose()},modifier=Modifier.fillMaxWidth()) { Text("选择文件") }
             } } }
             item { TextButton(onClick={paste=!paste}) { Text(if(paste)"收起 JSON 输入" else "粘贴 JSON 内容") } }
             if(paste)item { Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(files.pasted,files::updatePasted,Modifier.fillMaxWidth(),label={Text("JSON 课表内容")},minLines=6,maxLines=12,shape=RoundedCornerShape(20.dp))
+                OutlinedTextField(files.pasted,files::updatePasted,Modifier.fillMaxWidth(),label={Text("JSON 课表内容")},minLines=6,maxLines=12,shape=ContinuousCornerShape(20.dp))
                 Button(onClick=files::paste,enabled=files.pasted.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("解析并预览") }
             } }
             item { ImportHelp(data.schedule) }
@@ -112,7 +112,7 @@ private fun MappingEditor(sheet: ImportSheet,files: FileImportController,busy: B
             listOf("星期所在行","节次所在列","课程起始行","课程结束行","课程起始列","课程结束列").forEachIndexed { i,label -> EditorField(label,fields[i],{ value -> fields=fields.toMutableList().also { it[i]=value } },4) }
             Button(onClick={runCatching { val n=fields.map { it.toInt()-1 };files.analyzeMapping(SheetMapping(n[0],n[1],n[2],n[3],n[4],n[5]));error=null }.onFailure { error="请填写有效的行列编号" }},enabled=!busy) { Text("按映射重新解析") }
             TextButton(onClick={files.analyzeMapping(null)},enabled=!busy) { Text("恢复自动识别") }
-            Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant) { Column(Modifier.padding(12.dp).horizontalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) { sheet.rows.take(8).forEachIndexed { i,row -> Text("${i+1}  "+row.take(8).joinToString(" ｜ "),style=MaterialTheme.typography.bodySmall,maxLines=2) } } }
+            Surface(shape=ContinuousCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant) { Column(Modifier.padding(12.dp).horizontalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) { sheet.rows.take(8).forEachIndexed { i,row -> Text("${i+1}  "+row.take(8).joinToString(" ｜ "),style=MaterialTheme.typography.bodySmall,maxLines=2) } } }
             error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
         }
     }
@@ -129,7 +129,7 @@ private fun ImportDetails(schedule: Schedule) {
     var periods by rememberSaveable { mutableStateOf(false) };var courses by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         TextButton(onClick={periods=!periods}) { Text(if(periods)"收起逐节作息" else "展开逐节作息 · ${schedule.periods.size} 节") }
-        if(periods)Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { schedule.periods.forEachIndexed { i,p -> Text("第 ${periodLabel(p,i)} 节   ${p.start}—${p.end}");p.breakAfter?.let { Text("${it.label}   ${it.start}—${it.end}",style=MaterialTheme.typography.bodySmall) } } } }
+        if(periods)Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { schedule.periods.forEachIndexed { i,p -> Text("第 ${periodLabel(p,i)} 节   ${p.start}—${p.end}");p.breakAfter?.let { Text("${it.label}   ${it.start}—${it.end}",style=MaterialTheme.typography.bodySmall) } } } }
         TextButton(onClick={courses=!courses}) { Text(if(courses)"收起课程预览" else "展开课程预览 · ${schedule.courses.size} 门") }
         if(courses)schedule.courses.forEach { c -> CourseCard(c,schedule,{},Modifier.fillMaxWidth()) }
     }

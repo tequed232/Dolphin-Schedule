@@ -3,14 +3,13 @@ package com.dolphin.schedule.ui.navigation
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
+import com.dolphin.schedule.ui.common.continuousRect
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
@@ -88,7 +87,7 @@ internal fun rememberPredictivePageBack(
         translationX=offset(value,size.width)
         alpha = if (preview) 1f - .12f * value else 1f
         transformOrigin=TransformOrigin(if(edge==0)1f else 0f,.5f)
-        shape=RoundedCornerShape((24f*value).dp);clip=value>0f
+        shape=ContinuousCornerShape((24f*value).dp);clip=value>0f
     }
     val destination = Modifier.drawWithContent {
         val value = progress.value
@@ -103,7 +102,7 @@ internal fun rememberPredictivePageBack(
         }
         // Leave the shared wallpaper visible between foreground cards.
         val exclusion = Path().apply {
-            addRoundRect(RoundRect(card, CornerRadius((24f * value).dp.toPx() * scale)))
+            continuousRect(card,(24f * value).dp.toPx()*scale)
         }
         clipPath(exclusion, ClipOp.Difference) { this@drawWithContent.drawContent() }
     }.graphicsLayer {

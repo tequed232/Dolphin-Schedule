@@ -8,7 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -113,7 +113,7 @@ internal fun WeekPicker(weeks: List<Int>,total: Int,apply: (List<Int>)->Unit) {
                         val colors=MaterialTheme.colorScheme
                         Surface(selected=active,onClick={draft=(if(active)selected-n else selected+n).toIntArray()},
                             modifier=Modifier.height(48.dp).semantics { contentDescription="第 ${n} 周" },
-                            shape=RoundedCornerShape(14.dp),color=if(active)colors.primary else colors.surfaceContainerHighest,
+                            shape=ContinuousCornerShape(12.dp),color=if(active)colors.primary else colors.surfaceContainerHighest,
                             contentColor=if(active)colors.onPrimary else colors.onSurface) {
                             Box(contentAlignment=Alignment.Center) { Text(n.toString().padStart(2,'0')) }
                         }

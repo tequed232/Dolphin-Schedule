@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,7 +20,7 @@ import java.time.LocalDate
 internal fun SchedulePreviewSummary(before: Schedule,after: Schedule,showDate: Boolean=true) {
     val difference=remember(before,after) { compareSchedules(before,after) }
     var details by rememberSaveable(before,after) { mutableStateOf(false) }
-    Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(after.term.name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
             Text("${after.courses.size} 门课程 · ${after.term.weeks} 周 · ${after.periods.size} 节",style=MaterialTheme.typography.bodyMedium)
@@ -142,7 +142,7 @@ private fun ScheduleDifferenceSheet(before: Schedule,after: Schedule,difference:
 
 @Composable
 private fun DifferenceCard(title: String,content: @Composable ColumnScope.()->Unit) {
-    Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
             content()

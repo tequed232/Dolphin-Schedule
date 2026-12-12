@@ -7,7 +7,8 @@ import com.dolphin.schedule.ui.common.DolphinMotion
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -128,7 +129,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
                 val fields=TextFieldDefaults.colors(focusedContainerColor=MaterialTheme.colorScheme.surface,unfocusedContainerColor=MaterialTheme.colorScheme.surface,focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent)
-                Surface(shape=RoundedCornerShape(22.dp)) {
+                Surface(shape=ContinuousCornerShape(20.dp)) {
                     Column {
                         TextField(name,{name=it.take(300)},Modifier.fillMaxWidth(),label={Text("课程名称")},textStyle=MaterialTheme.typography.headlineSmall,colors=fields,singleLine=true)
                         HorizontalDivider(Modifier.padding(horizontal=16.dp))
@@ -139,9 +140,9 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                     }
                 }
                 if(!plan.layoutFields) {
-                Surface(shape=RoundedCornerShape(22.dp)) {
+                Surface(shape=ContinuousCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
+                Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
                     Row(Modifier.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("指定日期",style=MaterialTheme.typography.titleSmall);Text("只在选定的一天上课",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) };Switch(checked=temporary,onCheckedChange={temporary=it}) }
                 }
                 if(temporary) {
@@ -167,7 +168,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                     val palette=coursePalette(value)
                     Surface(selected=color==value,onClick={color=value},modifier=Modifier.size(48.dp).semantics { contentDescription=listOf("鼠尾草绿","薰衣草紫","蜜桃橙","雾蓝","玫瑰粉")[index] },color=palette.first,contentColor=palette.second,shape=CircleShape,border=if(color==value)BorderStroke(2.dp,MaterialTheme.colorScheme.primary) else null) { Box(contentAlignment=Alignment.Center) { if(color==value)Text("✓") } }
                 } }
-                TextField(notes,{notes=it.take(10000)},Modifier.fillMaxWidth(),label={Text("备注")},colors=fields,minLines=3,shape=RoundedCornerShape(16.dp))
+                TextField(notes,{notes=it.take(10000)},Modifier.fillMaxWidth(),label={Text("备注")},colors=fields,minLines=3,shape=ContinuousCornerShape(16.dp))
                 fieldError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
             }
         }
@@ -182,7 +183,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
                 modifier=Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom)).fillMaxWidth().fillMaxHeight(.83f).graphicsLayer {
                     translationY=size.height*(1f-entrance.value)
                 },
-                shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),
+                shape=MaterialTheme.shapes.extraLarge.copy(bottomStart=CornerSize(0.dp),bottomEnd=CornerSize(0.dp)),
                 shadowElevation=8.dp,
             ) { editor(Modifier.fillMaxSize()) }
         }
@@ -194,7 +195,5 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel) {
 
 @Composable
 internal fun EditorField(label: String,value: String,onChange: (String)->Unit,limit: Int,modifier: Modifier=Modifier) {
-    OutlinedTextField(value,{onChange(it.take(limit))},modifier.fillMaxWidth(),label={Text(label)},singleLine=true,shape=RoundedCornerShape(16.dp))
+    OutlinedTextField(value,{onChange(it.take(limit))},modifier.fillMaxWidth(),label={Text(label)},singleLine=true,shape=ContinuousCornerShape(16.dp))
 }
-
-

@@ -9,10 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
+import com.dolphin.schedule.ui.common.continuousRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -69,10 +68,10 @@ internal fun courseDetailMotion(origin: CourseDetailOrigin, sheet: SheetState, s
                     lerp(source.right, size.width, progress),
                     lerp(source.bottom, viewport.height.toFloat(), progress),
                 )
-                val top = CornerRadius(lerp(startCorner, endCorner, progress))
-                val bottom = CornerRadius(lerp(startCorner, 0f, progress))
+                val top = lerp(startCorner,endCorner,progress)
+                val bottom = lerp(startCorner,0f,progress)
                 path.reset()
-                path.addRoundRect(RoundRect(bounds, top, top, bottom, bottom))
+                path.continuousRect(bounds,top,top,bottom,bottom)
                 drawPath(path, lerp(origin.color, surface, progress), alpha = progress.coerceAtMost(.2f) * 5f)
                 if (progress > .2f) clipPath(path) {
                     // The Material sheet positions its measured content below this drawing modifier.

@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,7 +49,7 @@ import kotlinx.coroutines.withContext
 fun NativeSettingsScreen(data: AppData,model: DolphinViewModel,bottomClearance: androidx.compose.ui.unit.Dp=0.dp) {
     LazyColumn(contentPadding=PaddingValues(start=20.dp,end=20.dp,top=20.dp,bottom=20.dp+bottomClearance),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item { Text("设置",Modifier.padding(vertical=10.dp),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold) }
-        item { Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) { Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        item { Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) { Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(data.schedule.term.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
             Text("${data.schedule.courses.size} 门课程 · ${data.schedule.term.weeks} 周 · ${data.schedule.periods.size} 节",style=MaterialTheme.typography.bodyMedium)
         } } }
@@ -63,7 +63,7 @@ fun NativeSettingsScreen(data: AppData,model: DolphinViewModel,bottomClearance: 
 private fun SettingsGroup(title: String,pages: List<NativePage>,model: DolphinViewModel) {
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(title,Modifier.padding(start=10.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Column { pages.forEachIndexed { index,page ->
+        Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Column { pages.forEachIndexed { index,page ->
             Row(Modifier.fillMaxWidth().clickable { model.open(page) }.padding(horizontal=20.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                 SettingsIconBadge(page)
                 Text(page.title,Modifier.weight(1f))
@@ -129,7 +129,7 @@ internal fun SettingsContent(content: @Composable ColumnScope.()->Unit) {
 
 @Composable
 internal fun ToggleSetting(label: String,value: Boolean,onChange: (Boolean)->Unit) {
-    Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) { Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) { Text(label,Modifier.weight(1f));Switch(value,onChange) } }
+    Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) { Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) { Text(label,Modifier.weight(1f));Switch(value,onChange) } }
 }
 
 @Composable
@@ -160,7 +160,7 @@ private fun TimeSettings(data: AppData,model: DolphinViewModel) {
         item { Text("点击时间编辑或删除；午休占位自动收起。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
         items(data.schedule.periods.indices.toList(),key={it}) { index ->
             val period=data.schedule.periods[index]
-            Surface(onClick={model.openPeriod(data.schedule,index)},shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
+            Surface(onClick={model.openPeriod(data.schedule,index)},shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
                 Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("第 "+periodLabel(period,index)+" 节",style=MaterialTheme.typography.titleMedium);Text(period.start+"—"+period.end,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
                     Text("编辑",color=MaterialTheme.colorScheme.primary)

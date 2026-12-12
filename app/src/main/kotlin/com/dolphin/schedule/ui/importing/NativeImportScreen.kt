@@ -4,7 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,7 +35,7 @@ fun NativeImportScreen(data: AppData,model: DolphinViewModel,onAcademic: (Boolea
     if(draft==null) {
         LazyColumn(Modifier.fillMaxSize().testTag("academic-import-list"),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
             if(data.pendingAcademic!=null)item { AcademicPendingBanner(model::openAcademicUpdate) }
-            item { Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
+            item { Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
                 Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Text("从教务导入",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
                     Text("登录学校教务，进入个人学期课表后识别。",style=MaterialTheme.typography.bodyMedium)
@@ -53,7 +53,7 @@ fun NativeImportScreen(data: AppData,model: DolphinViewModel,onAcademic: (Boolea
                 }
                 val timestamp=file?.importedAt ?: requireNotNull(academic).importedAt
                 val date=runCatching { DateTimeFormatter.ofPattern("yyyy/M/d HH:mm").withZone(ZoneId.systemDefault()).format(Instant.parse(timestamp)) }.getOrDefault(timestamp)
-                Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
+                Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
                     Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text("最近课表更新",style=MaterialTheme.typography.titleMedium)
                         Text("$label · $date",style=MaterialTheme.typography.bodyMedium)
@@ -78,7 +78,7 @@ fun NativeImportScreen(data: AppData,model: DolphinViewModel,onAcademic: (Boolea
         val preview=model.academicPreview
         val stale=data.schedule!=draft.baseline
         LazyColumn(Modifier.fillMaxSize().testTag("academic-import-list"),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            item { Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
+            item { Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Text(if(activeDate==null)"先设置开学日期" else "开学日期",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
                     Text(if(activeDate==null)"教务未提供此学期日期，请先确认。" else if(draft.confirmedDate!=null)"使用你确认的日期" else "来自教务系统的同一学期",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -114,14 +114,14 @@ fun NativeImportScreen(data: AppData,model: DolphinViewModel,onAcademic: (Boolea
                 }
                 preview.importNotes.filterNot { it.startsWith("开学日期：") }.forEach { note -> item { Text(note,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) } }
                 item { TextButton(onClick={showTimes=!showTimes}) { Text(if(showTimes)"收起逐节作息" else "展开逐节作息 · ${preview.periods.size} 节") } }
-                if(showTimes)item { Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
+                if(showTimes)item { Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
                     Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { preview.periods.forEachIndexed { index,period ->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text("第 ${periodLabel(period,index)} 节",style=MaterialTheme.typography.bodyMedium);Text("${period.start}—${period.end}",style=MaterialTheme.typography.bodyMedium) }
                     } }
                 } }
                 item { TextButton(onClick={showCourses=!showCourses}) { Text(if(showCourses)"收起课程预览" else "展开课程预览 · ${preview.courses.size} 门") } }
                 if(showCourses)items(preview.courses,key={it.id}) { c ->
-                    Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
+                    Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                             Text(c.name,fontWeight=FontWeight.SemiBold)
                             Text("周${"一二三四五六日"[c.day-1]} · ${coursePeriod(c,preview)}",style=MaterialTheme.typography.bodyMedium)

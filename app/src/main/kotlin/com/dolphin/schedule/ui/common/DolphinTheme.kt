@@ -52,7 +52,7 @@ fun DolphinTheme(preferences: Preferences=Preferences(),content: @Composable ()-
         } else null
         dolphinColorScheme(dark,dynamic)
     }
-    MaterialTheme(colorScheme=colors,content=content)
+    MaterialTheme(colorScheme=colors,shapes=DolphinShapes,content=content)
 }
 
 internal fun dolphinColorScheme(dark: Boolean,dynamic: ColorScheme?=null): ColorScheme {

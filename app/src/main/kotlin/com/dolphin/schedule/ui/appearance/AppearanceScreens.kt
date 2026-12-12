@@ -5,7 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -65,16 +65,16 @@ fun NativeBackgroundScreen(data: AppData,controller: BackgroundController,reduce
     val blur=controller.previewBlur ?: data.settings.backgroundBlur.coerceIn(0,30)
     LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp),modifier=Modifier.testTag("background-settings")) {
         item { AppearanceCard {
-            Box(Modifier.align(Alignment.CenterHorizontally).width(160.dp).height(246.dp).clip(RoundedCornerShape(25.dp))) {
+            Box(Modifier.align(Alignment.CenterHorizontally).width(160.dp).height(246.dp).clip(ContinuousCornerShape(24.dp))) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {}
                 SavedBackground(data,blurOverride=blur,reduced=reduced,tag="background-preview-image")
                 Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Text("背景预览",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("今天",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                     Text("让日常，合你的心意。",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    Surface(shape=RoundedCornerShape(14.dp),color=MaterialTheme.colorScheme.surface) { Text("课程与安排",Modifier.fillMaxWidth().padding(12.dp),style=MaterialTheme.typography.labelMedium) }
+                    Surface(shape=ContinuousCornerShape(12.dp),color=MaterialTheme.colorScheme.surface) { Text("课程与安排",Modifier.fillMaxWidth().padding(12.dp),style=MaterialTheme.typography.labelMedium) }
                     Spacer(Modifier.weight(1f))
-                    Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Row(Modifier.fillMaxWidth().padding(9.dp),horizontalArrangement=Arrangement.SpaceBetween) { MainTab.entries.forEach { TabSymbol(it,Modifier.size(17.dp)) } } }
+                    Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Row(Modifier.fillMaxWidth().padding(9.dp),horizontalArrangement=Arrangement.SpaceBetween) { MainTab.entries.forEach { TabSymbol(it,Modifier.size(17.dp)) } } }
                 }
             }
             Text(if(active)"正在使用自定义图片" else "正在使用主题底色",style=MaterialTheme.typography.titleSmall)
@@ -132,7 +132,7 @@ private fun AppearanceToggle(title: String,value: Boolean,enabled: Boolean,onCha
 
 @Composable
 private fun AppearanceLink(page: NativePage,detail: String,onClick: ()->Unit) {
-    Surface(onClick=onClick,shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
+    Surface(onClick=onClick,shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
         Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             SettingsIconBadge(page)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) { Text(page.title,style=MaterialTheme.typography.titleMedium);Text(detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis) }
@@ -143,5 +143,5 @@ private fun AppearanceLink(page: NativePage,detail: String,onClick: ()->Unit) {
 
 @Composable
 private fun AppearanceCard(content: @Composable ColumnScope.()->Unit) {
-    Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content) }
+    Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content) }
 }

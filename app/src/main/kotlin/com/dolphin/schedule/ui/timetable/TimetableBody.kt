@@ -6,12 +6,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
+import com.dolphin.schedule.ui.common.continuousRect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
@@ -81,7 +82,7 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
         Row {
             Column(Modifier.width(if(compact)52.dp else 60.dp)) { visible.forEach { index ->
                 val period=data.schedule.periods[index]
-                Surface(onClick={model.openPeriod(data.schedule,index)},enabled=model.layout.selectedId==null,modifier=Modifier.height(rows[index].lesson.dp).fillMaxWidth().padding(2.dp).testTag("period-$index"),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) {
+                Surface(onClick={model.openPeriod(data.schedule,index)},enabled=model.layout.selectedId==null,modifier=Modifier.height(rows[index].lesson.dp).fillMaxWidth().padding(2.dp).testTag("period-$index"),shape=ContinuousCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) {
                     Column(Modifier.padding(top=12.dp).semantics { contentDescription="编辑第${periodLabel(period,index)}节时间" },horizontalAlignment=Alignment.CenterHorizontally) {
                         Text(periodLabel(period,index),style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold,maxLines=1)
                         if(data.settings.showTimes) { Text(period.start,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(period.end,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -103,6 +104,7 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
                         val y=with(density) { point.y.toDp().value }
                         return visible.firstOrNull { y>=top[it] && y<top[it]+rows[it].lesson }
                     }
+                    val slots=remember { Path() }
                     Canvas(Modifier.fillMaxSize().pointerInput(data.schedule,date,rows) {
                         detectTapGestures(
                             onPress={ point ->
@@ -124,7 +126,12 @@ internal fun TimetableBoard(data: AppData,model: DolphinViewModel,days: List<Loc
                         )
                     }) {
                         val inset=2.dp.toPx();val radius=16.dp.toPx()
-                        visible.forEach { index -> drawRoundRect(emptyColor,Offset(inset,top[index].dp.toPx()+inset),Size((size.width-2*inset).coerceAtLeast(0f),(rows[index].lesson.dp.toPx()-2*inset).coerceAtLeast(0f)),CornerRadius(radius,radius)) }
+                        slots.reset()
+                        visible.forEach { index ->
+                            val y=top[index].dp.toPx()
+                            slots.continuousRect(androidx.compose.ui.geometry.Rect(inset,y+inset,size.width-inset,y+rows[index].lesson.dp.toPx()-inset),radius)
+                        }
+                        drawPath(slots,emptyColor)
                         holdPoint?.let { drawHoldProgress(holdProgress.value,ringColor,it) }
                     }
                     placed.forEach { placedCourse -> key(placedCourse.course.id) {

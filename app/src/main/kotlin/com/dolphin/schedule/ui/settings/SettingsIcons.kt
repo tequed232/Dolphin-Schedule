@@ -2,7 +2,7 @@ package com.dolphin.schedule.ui.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -32,7 +32,7 @@ internal fun SettingsIconBadge(page: NativePage) {
         NativePage.BACKGROUND->R.drawable.ms_wallpaper
         NativePage.SAFE_AREA->R.drawable.ms_fullscreen
     }
-    Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.secondaryContainer,
+    Surface(shape=ContinuousCornerShape(12.dp),color=MaterialTheme.colorScheme.secondaryContainer,
         contentColor=MaterialTheme.colorScheme.onSecondaryContainer) {
         Box(Modifier.size(36.dp),contentAlignment=Alignment.Center) { DolphinSymbol(resource,Modifier.size(22.dp)) }
     }
