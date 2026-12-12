@@ -54,6 +54,8 @@ class CourseCollision(val course: Course,val collisions: List<Course>): IllegalA
 internal data class AppNotice(val text: String,val calendarAction: Boolean=false)
 private data class CourseDetailRequest(val id: String, val origin: CourseDetailOrigin? = null)
 
+internal enum class CalendarMode(val title: String) { DAY("日课表"),TIME("日时间轴"),AGENDA("日程列表"),WEEK("周时间轴"),MONTH("月历"),TASKS("待办") }
+
 class DolphinViewModel(application: Application,private val saved: SavedStateHandle): AndroidViewModel(application) {
     val repository=NativeRepository.get(application)
     val state=repository.state
@@ -62,6 +64,16 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
     internal val messages=mutableMessages.asSharedFlow()
     var selectedDate by mutableStateOf(saved.get<String>("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now());private set
     var tab by mutableStateOf(saved.get<String>("tab")?.let { runCatching { MainTab.valueOf(it) }.getOrNull() } ?: MainTab.LIST);private set
+    internal var calendarMode by mutableStateOf(saved.get<CalendarMode>("calendarMode") ?: CalendarMode.DAY)
+        private set
+    internal var taskEdit by mutableStateOf<DayTask?>(null)
+    internal fun showCalendar(mode: CalendarMode) {
+        select(MainTab.LIST)
+        calendarMode=mode
+        saved["calendarMode"]=mode
+        if(mode!=CalendarMode.TASKS)saved["lastCalendar"]=mode
+    }
+    internal fun returnToCalendar()=showCalendar(saved.get<CalendarMode>("lastCalendar") ?: CalendarMode.DAY)
     val pages=mutableStateListOf<NativePage>()
     var periodEdit by mutableStateOf<PeriodEditPlan?>(null)
     fun openPeriod(schedule: Schedule,index: Int) { layout.exit();if(index in schedule.periods.indices)periodEdit=PeriodEditPlan(schedule,index) }

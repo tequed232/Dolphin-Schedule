@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.dolphin.schedule.ui.NativePage
 import com.dolphin.schedule.ui.common.DolphinMotion
-internal data class PageLocation(val tab: MainTab,val page: NativePage?,val depth: Int)
+internal data class PageLocation(val tab: MainTab,val page: NativePage?,val depth: Int,val mode: String="")
 private class PageMotionHistory(var location: PageLocation,var position: ()->Float={0f})
 
 /** 只变换当前页面的图层，不保留另一份大课表，也不逐帧重排课程。 */

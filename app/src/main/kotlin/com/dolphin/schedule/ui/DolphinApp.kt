@@ -44,6 +44,9 @@ import com.dolphin.schedule.ui.notifications.NativeNotificationPermission
 import com.dolphin.schedule.ui.settings.NativeSettingsPage
 import com.dolphin.schedule.ui.settings.NativeSettingsScreen
 import com.dolphin.schedule.ui.support.NativeWelcomeScreen
+import com.dolphin.schedule.ui.timetable.CalendarDock
+import com.dolphin.schedule.ui.timetable.CalendarContent
+import com.dolphin.schedule.ui.timetable.TaskDialog
 import com.dolphin.schedule.ui.timetable.CourseDetails
 import com.dolphin.schedule.ui.timetable.CourseEditor
 import com.dolphin.schedule.ui.timetable.HomeIcon
@@ -77,7 +80,7 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             }
             val page=model.pages.lastOrNull()
             val performance=rememberNativePerformance(preferences.performance)
-            val location = PageLocation(model.tab, page, model.pages.size)
+            val location = PageLocation(model.tab,page,model.pages.size,model.calendarMode.name)
             var previewCompletedAt by remember { mutableStateOf<PageLocation?>(null) }
             val previewCompleted = previewCompletedAt == location
             val pageMotion = rememberPageMotion(location, performance.reduced, previewCompleted)
@@ -99,7 +102,7 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                     val depth = model.pages.size
                     model.back()
                     if (completed && model.pages.size < depth) {
-                        previewCompletedAt = PageLocation(model.tab, model.pages.lastOrNull(), model.pages.size)
+                        previewCompletedAt = PageLocation(model.tab,model.pages.lastOrNull(),model.pages.size,model.calendarMode.name)
                     }
                 }
             }
@@ -146,11 +149,10 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                         DestinationContent(previousPage, value, model, savedTabs, safeBottom, keyboard, performance.reduced, onAcademic, preview = true)
                                     }
                                     if (previousPage == null && !keyboard) {
-                                        CapsuleNavigation(
-                                            model.tab, {},
-                                            Modifier.align(Alignment.BottomCenter).padding(start=16.dp, end=16.dp, top=8.dp, bottom=8.dp).widthIn(max=320.dp).fillMaxWidth(),
-                                            reduced = true,
-                                        )
+                                        Box(Modifier.align(Alignment.BottomCenter).padding(horizontal=16.dp,vertical=8.dp).widthIn(max=320.dp).fillMaxWidth()) {
+                                            if(model.tab==MainTab.LIST || model.tab==MainTab.GRID)CalendarDock(model,value,true)
+                                            else CapsuleNavigation(model.tab,{},Modifier.fillMaxWidth(),reduced=true)
+                                        }
                                     }
                                 }
                             }
@@ -165,6 +167,7 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                 label="课表编辑工具栏",
                             ) { editing ->
                                 if(editing)LayoutEditToolbar(model.layout,model::editLayoutFields)
+                                else if(model.tab==MainTab.LIST || model.tab==MainTab.GRID)CalendarDock(model,value,performance.reduced)
                                 else CapsuleNavigation(model.tab,{ if(!layoutEditing)model.select(it) },Modifier.fillMaxWidth(),reduced=performance.reduced)
                             }
                             if(!welcome && page==null && !keyboard && model.tab in listOf(MainTab.LIST,MainTab.GRID) && value.settings.showNavigation && model.layout.selectedId==null) {
@@ -173,6 +176,10 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                                     SmallFloatingActionButton(onClick={model.navigate(next.course)},modifier=Modifier.align(Alignment.BottomEnd).padding(end=20.dp,bottom=80.dp+safeBottom).semantics { contentDescription="导航课程" },containerColor=MaterialTheme.colorScheme.primaryContainer) { HomeSymbol(HomeIcon.NAVIGATE) }
                                 }
                             }
+                            if(!welcome && page==null && !keyboard && model.tab==MainTab.LIST && model.selectedDate!=java.time.LocalDate.now()) {
+                                SmallFloatingActionButton(onClick={model.selectDate(java.time.LocalDate.now())},modifier=Modifier.align(Alignment.BottomStart).padding(start=20.dp,bottom=82.dp+safeBottom),containerColor=MaterialTheme.colorScheme.surfaceContainerHigh) { Text("今",color=MaterialTheme.colorScheme.secondary) }
+                            }
+                            model.taskEdit?.let { TaskDialog(it,model) }
                             model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let {
                                 key(id) { CourseDetails(it,value,model,performance.reduced) }
                             } }
@@ -222,10 +229,10 @@ private fun DestinationContent(
     if (data.pendingAcademic != null) {
         com.dolphin.schedule.ui.importing.AcademicPendingBanner(model::openAcademicUpdate)
     }
-    val clearance = 72.dp + safeBottom
-    savedTabs.SaveableStateProvider(model.tab) {
+    val clearance = 132.dp + safeBottom
+    savedTabs.SaveableStateProvider(if(model.tab==MainTab.LIST)model.calendarMode.name else model.tab) {
         when (model.tab) {
-            MainTab.LIST -> NativeDayScreen(data, model, clearance)
+            MainTab.LIST -> if(model.calendarMode==CalendarMode.DAY)NativeDayScreen(data,model,clearance) else CalendarContent(data,model,clearance)
             MainTab.GRID -> NativeWeekScreen(data, model, clearance, reducedMotion = reduced)
             MainTab.SEARCH -> NativeSearchScreen(data, model, if (keyboard) 0.dp else clearance)
             MainTab.SETTINGS -> NativeSettingsScreen(data, model, clearance)

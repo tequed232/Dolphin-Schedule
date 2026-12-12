@@ -22,11 +22,13 @@ data class AcademicHistory(val school: String, val term: String, val importedAt:
 data class FileImportHistory(val importedAt: String,val before: Schedule,val onlyConfiguration: Boolean)
 data class PendingAcademicUpdate(val id: String,val raw: String,val baseline: Schedule,val receivedAt: String,val confirmedDate: String?=null)
 data class AcademicCheckState(val status: String="idle",val checkedAt: String?=null,val message: String="")
+data class DayTask(val id: String=UUID.randomUUID().toString(),val date: String,val title: String,val done: Boolean=false)
 data class AppData(
     val schedule: Schedule = defaultSchedule(), val books: Map<String, Book> = emptyMap(), val settings: Preferences = Preferences(),
     val background: Background? = null, val onboarded: Boolean = false, val academicImport: AcademicHistory? = null,
     val pendingAcademic: PendingAcademicUpdate? = null,val academicCheck: AcademicCheckState = AcademicCheckState(),
     val fileImport: FileImportHistory? = null,
+    val tasks: List<DayTask> = emptyList(),
 )
 data class Preferences(
     val timetableMode: String = "list",

@@ -34,7 +34,14 @@ import java.time.format.DateTimeFormatter
 
 internal val WeekNames=listOf("周一","周二","周三","周四","周五","周六","周日")
 
-/** 复现原来的首页层级，月历和导入仍由显式点击打开。 */
+@Composable
+internal fun QuickTools(model: DolphinViewModel) {
+    listOf(com.dolphin.schedule.ui.MainTab.SEARCH,com.dolphin.schedule.ui.MainTab.SETTINGS).forEach { tab ->
+        IconButton(onClick={model.select(tab)},modifier=Modifier.semantics { contentDescription=tab.title }) {
+            com.dolphin.schedule.ui.navigation.TabSymbol(tab,Modifier.size(23.dp))
+        }
+    }
+}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
@@ -63,7 +70,7 @@ internal fun HomeHeader(data: AppData,model: DolphinViewModel,weekly: Boolean) {
                         }
                     }
                 }
-                HeaderAction("添加课程",HomeIcon.ADD,!weekly,browsingEnabled) { model.startEdit(data) }
+                QuickTools(model)
                 HeaderAction("导入课表",HomeIcon.IMPORT,!weekly,browsingEnabled) { model.open(NativePage.IMPORT) }
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -121,7 +128,7 @@ internal fun HomeDateStrip(data: AppData,model: DolphinViewModel) {
                                 Text(WeekNames[day.dayOfWeek.value-1],style=MaterialTheme.typography.bodySmall)
                                 Text(day.dayOfMonth.toString().padStart(2,'0'),fontSize=22.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,color=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                                 val todayDot=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-                                Canvas(Modifier.size(4.dp)) { if(day==LocalDate.now())drawCircle(todayDot) }
+                                Canvas(Modifier.size(4.dp)) { if(coursesOn(data.schedule,day).isNotEmpty())drawCircle(todayDot) }
                             }
                         }
                     }

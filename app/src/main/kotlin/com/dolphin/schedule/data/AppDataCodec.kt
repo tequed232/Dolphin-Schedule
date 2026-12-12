@@ -33,6 +33,14 @@ object AppDataCodec {
             settings=decodePreferences(value.optJSONObject("settings") ?: JSONObject()),onboarded=value.optBoolean("onboarded",false),
             background=value.optJSONObject("background")?.let { Background(it.getString("url"),it.text("name"),it.getInt("width"),it.getInt("height"),it.optInt("sourceWidth",it.getInt("width")),it.optInt("sourceHeight",it.getInt("height"))) },
             academicImport=history,
+            tasks=value.optJSONArray("tasks")?.let { rows ->
+                require(rows.length()<=10000)
+                List(rows.length()) { i ->
+                    val row=rows.getJSONObject(i)
+                    DayTask(row.getString("id"),java.time.LocalDate.parse(row.getString("date")).toString(),row.getString("title"),row.optBoolean("done"))
+                        .also { require(it.title.isNotBlank() && it.title.length<=300 && it.id.length in 1..200) }
+                }.also { tasks -> require(tasks.distinctBy { it.id }.size==tasks.size) }
+            }.orEmpty(),
             fileImport=value.optJSONObject("fileImport")?.let {
                 val timestamp=it.getString("importedAt").also(java.time.Instant::parse)
                 FileImportHistory(timestamp,decodeSchedule(it.getJSONObject("before")),it.optBoolean("onlyConfiguration"))
@@ -52,6 +60,10 @@ object AppDataCodec {
         val books=JSONObject();value.books.forEach { (id,b) -> books.put(id,JSONObject().put("title",b.title).put("publisher",b.publisher).put("edition",b.edition).put("cover",b.cover).put("text",b.text).put("source",b.source)) }
         val result=JSONObject().put("schema",1).put("appearanceRevision",2).put("schedule",encodeSchedule(value.schedule)).put("books",books)
             .put("settings",encodePreferences(if(includeTransient)value.settings else value.settings.copy(academicCheckHours=0))).put("onboarded",value.onboarded)
+        require(value.tasks.size<=10000) { "待办数量已达上限" }
+        if(value.tasks.isNotEmpty())result.put("tasks",JSONArray(value.tasks.map { task ->
+            JSONObject().put("id",task.id).put("title",task.title).put("date",task.date).put("done",task.done)
+        }))
         if(includeTransient) {
             value.pendingAcademic?.let { pending -> result.put("pendingAcademic",JSONObject().put("id",pending.id).put("snapshot",JSONObject(pending.raw)).put("baseline",encodeSchedule(pending.baseline)).put("receivedAt",pending.receivedAt).put("confirmedDate",pending.confirmedDate)) }
             result.put("academicCheck",JSONObject().put("status",value.academicCheck.status).put("checkedAt",value.academicCheck.checkedAt).put("message",value.academicCheck.message.take(300)))
