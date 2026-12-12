@@ -70,7 +70,8 @@ internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp
     val start=YearMonth.of(1900,1)
     val index=(date.year-1900)*12+date.monthValue-1
     val months=rememberLazyListState(index)
-    val visible=if(monthly)start.plusMonths(months.firstVisibleItemIndex.toLong()) else YearMonth.from(date)
+    var displayedIndex by remember(months) { mutableIntStateOf(index) }
+    val visible=if(monthly)start.plusMonths(displayedIndex.toLong()) else YearMonth.from(date)
     val colors=MaterialTheme.colorScheme
     val week=weekOf(if(monthly && visible!=YearMonth.from(date))visible.atDay(1) else date,data.schedule.term.startDate)
     val days=remember(date) { val monday=firstMonday(date.toString());(0..6).map { monday.plusDays(it.toLong()) } }
@@ -83,7 +84,16 @@ internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp
             QuickTools(model)
         }
         if(monthly) {
-            LaunchedEffect(index,model.todayRequest) { months.scrollToItem(index) }
+            var anchor by rememberSaveable { mutableStateOf(date.toString()) }
+            var request by rememberSaveable { mutableIntStateOf(model.todayRequest) }
+            LaunchedEffect(date,model.todayRequest) {
+                if(anchor!=date.toString() || request!=model.todayRequest) {
+                    months.scrollToItem(index)
+                    anchor=date.toString()
+                    request=model.todayRequest
+                }
+                snapshotFlow { months.firstVisibleItemIndex }.collect { displayedIndex=it }
+            }
             Row(Modifier.padding(horizontal=8.dp)) { WeekNames.forEach { Box(Modifier.weight(1f),contentAlignment=Alignment.Center) { Text(it,style=MaterialTheme.typography.labelMedium) } } }
             LazyColumn(Modifier.testTag("calendar-months"),state=months,contentPadding=PaddingValues(bottom=clearance)) {
                 items((10000-1900)*12,key={it}) { n ->

@@ -220,6 +220,10 @@ class NativeHomeStyleTest {
             compose.runOnIdle { assertEquals(mode,model.calendarMode);assertEquals(date,model.selectedDate) }
             saveScreen(mode.name+".png")
         }
+        val monthIndex=(date.year-1900)*12+date.monthValue-1
+        compose.onNodeWithTag("calendar-months").performScrollToIndex(monthIndex+2)
+        val later=date.plusMonths(2)
+        compose.onNodeWithText("${later.year}年${later.monthValue}月").assertIsDisplayed()
         compose.onNodeWithContentDescription("待办").performClick()
         compose.onNodeWithContentDescription("添加待办").performClick()
         compose.onNodeWithText("待办内容").performTextInput("整理讲义")
@@ -228,6 +232,11 @@ class NativeHomeStyleTest {
         compose.onNodeWithText("整理讲义").assertIsDisplayed()
         compose.onNodeWithContentDescription("列表").performClick()
         compose.runOnIdle { assertEquals(CalendarMode.MONTH,model.calendarMode);assertEquals(date,model.selectedDate) }
+        compose.onNodeWithText("${later.year}年${later.monthValue}月").assertIsDisplayed()
+        compose.onNodeWithText("今").performClick()
+        val today=LocalDate.now()
+        compose.onNodeWithText("${today.year}年${today.monthValue}月").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(today,model.selectedDate) }
     }
 
     @Test fun rangeAndCustomWeeksSaveThenReopen() {
