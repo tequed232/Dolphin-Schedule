@@ -2,17 +2,25 @@ package com.dolphin.schedule.domain
 
 import java.text.Normalizer
 
-// Group only the colour. Time, room, teacher and identity belong to each meeting.
-internal fun List<Course>.withImportedColors(existing: List<Course>): List<Course> {
-    val spaces = Regex("\\s+")
-    fun key(course: Course) = Normalizer.normalize(course.name, Normalizer.Form.NFKC)
-        .trim().replace(spaces, " ")
+private val spaces = Regex("\\s+")
+internal fun courseNameKey(name: String) = Normalizer.normalize(name, Normalizer.Form.NFKC).trim().replace(spaces, " ")
 
-    val names = map(::key)
+internal data class CourseGroup(val key: String, val meetings: List<Course>) {
+    val name = meetings.first().name
+    val color = meetings.first().color
+}
+
+internal fun List<Course>.groupByCourse(): List<CourseGroup> =
+    sortedWith(compareBy<Course> { it.day }.thenBy { it.start }.thenBy { it.name })
+        .groupBy { courseNameKey(it.name) }
+        .map { (key, meetings) -> CourseGroup(key, meetings) }
+
+internal fun List<Course>.withImportedColors(existing: List<Course>): List<Course> {
+    val names = map { courseNameKey(it.name) }
     val colors = mutableMapOf<String, String>()
     // Explicit file colours take priority, then the user's previous palette.
     for (course in asSequence() + existing.asSequence()) {
-        if (course.color in COURSE_COLORS) colors.putIfAbsent(key(course), course.color)
+        if (course.color in COURSE_COLORS) colors.putIfAbsent(courseNameKey(course.name), course.color)
     }
     val usage = COURSE_COLORS.associateWith { 0 }.toMutableMap()
     val groups = names.toSortedSet()

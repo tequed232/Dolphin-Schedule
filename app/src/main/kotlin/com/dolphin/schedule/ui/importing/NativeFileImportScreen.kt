@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dolphin.schedule.domain.*
 import com.dolphin.schedule.importing.*
-import com.dolphin.schedule.ui.timetable.CourseCard
+import com.dolphin.schedule.ui.timetable.CourseGroupCard
 import com.dolphin.schedule.ui.timetable.EditorField
 
 @Composable
@@ -63,7 +63,7 @@ fun NativeFileImportScreen(data: AppData,files: FileImportController) {
                 if(source.sheets.size>1)item { SheetChoice(source,files.index,busy,files::selectSheet) }
                 if(source.format!=ImportFormat.JSON && source.sheets.isNotEmpty())item { key(files.id,files.index) { MappingEditor(source.sheets[files.index],files,busy) } }
                 if(preview!=null)item {
-                    Text(if(preview.onlyConfiguration)"读取到 ${preview.schedule.periods.size} 节作息，已有课程保留。" else "读取到 ${preview.schedule.courses.size} 个课程块。",style=MaterialTheme.typography.titleMedium)
+                    Text(if(preview.onlyConfiguration)"读取到 ${preview.schedule.periods.size} 节作息，已有课程保留。" else "读取到 ${preview.schedule.courseGroups.size} 门课程。",style=MaterialTheme.typography.titleMedium)
                     Button(onClick=files::showPreview,enabled=!busy,modifier=Modifier.fillMaxWidth().padding(top=12.dp)) { Text("查看导入预览") }
                 }
             }
@@ -130,7 +130,7 @@ private fun ImportDetails(schedule: Schedule) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         TextButton(onClick={periods=!periods}) { Text(if(periods)"收起逐节作息" else "展开逐节作息 · ${schedule.periods.size} 节") }
         if(periods)Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { schedule.periods.forEachIndexed { i,p -> Text("第 ${periodLabel(p,i)} 节   ${p.start}—${p.end}");p.breakAfter?.let { Text("${it.label}   ${it.start}—${it.end}",style=MaterialTheme.typography.bodySmall) } } } }
-        TextButton(onClick={courses=!courses}) { Text(if(courses)"收起课程预览" else "展开课程预览 · ${schedule.courses.size} 门") }
-        if(courses)schedule.courses.forEach { c -> CourseCard(c,schedule,{},Modifier.fillMaxWidth()) }
+        TextButton(onClick={courses=!courses}) { Text(if(courses)"收起课程预览" else "展开课程预览 · ${schedule.courseGroups.size} 门") }
+        if(courses)schedule.courseGroups.forEach { CourseGroupCard(it,schedule) }
     }
 }

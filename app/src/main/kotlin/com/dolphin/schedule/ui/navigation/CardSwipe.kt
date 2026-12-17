@@ -39,8 +39,8 @@ internal fun cardMotion(progress: () -> Float): PredictiveBackMotion {
         clipPath(mask,ClipOp.Difference) { this@drawWithContent.drawContent() }
     }.graphicsLayer {
         val fraction=progress()
-        alpha=.65f+.35f*abs(fraction)
-        translationX=(if(fraction<0f)1 else -1)*size.width*.08f*(1f-abs(fraction))
+        alpha=.52f+.48f*abs(fraction)
+        translationX=(if(fraction<0f)1 else -1)*size.width*.22f*(1f-abs(fraction))
     }
     return PredictiveBackMotion(foreground,destination,true,progress)
 }

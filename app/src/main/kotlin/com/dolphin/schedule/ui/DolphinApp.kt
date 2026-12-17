@@ -1,6 +1,8 @@
 package com.dolphin.schedule.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -212,13 +214,23 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                             model.detailId?.let { id -> value.schedule.courses.find { it.id==id }?.let {
                                 key(id) { CourseDetails(it,value,model,performance.reduced) }
                             } }
-                            model.edit?.let { plan ->
+                            val inline = model.edit?.takeIf { it.inline }
+                            var retained by remember { mutableStateOf<EditPlan?>(null) }
+                            SideEffect { if (inline != null) retained = inline }
+                            AnimatedVisibility(
+                                visible=inline != null,
+                                enter=EnterTransition.None,
+                                exit=ExitTransition.None,
+                            ) {
+                                val plan = inline ?: retained ?: return@AnimatedVisibility
                                 key(plan.seed.id) {
-                                    // The activity content already stops above the IME when it is visible.
-                                    if (plan.inline) Box(Modifier.fillMaxSize().consumeWindowInsets(insets)) {
-                                        CourseEditor(plan,value,model,performance.reduced)
-                                    } else CourseEditor(plan,value,model,performance.reduced)
+                                    Box(Modifier.fillMaxSize().consumeWindowInsets(insets)) {
+                                        CourseEditor(plan,value,model,performance.reduced,this@AnimatedVisibility)
+                                    }
                                 }
+                            }
+                            model.edit?.takeUnless { it.inline }?.let { plan ->
+                                key(plan.seed.id) { CourseEditor(plan,value,model,performance.reduced) }
                             }
                             model.periodEdit?.let { plan -> key(plan.index) { PeriodEditor(plan,model) } }
                             if(model.books.open)NativeBookEditor(model.books,value.settings)

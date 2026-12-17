@@ -39,19 +39,22 @@ object AcademicImporter {
             }
         }
         require(ordinary>0 && courses.isNotEmpty()) { "本次没有有效课程，原课表保留" }
-        val grouped=courses.groupBy { listOf(it.name,it.teacher,it.room,it.day.toString(),it.weeks.joinToString(",")) }
+        val subjects = courses.groupBy { courseNameKey(it.name) }
         val merged=mutableListOf<Course>()
-        grouped.values.forEach { group ->
-            var last: Course?=null
-            group.distinctBy { it.start to it.end }.sortedBy { it.start }.forEach { course ->
-                val prior=last
-                val previousLabel=prior?.let { value.rows[it.end-1].label }
-                val nextLabel=value.rows[course.start-1].label
-                val sameKind=previousLabel!=null && previousLabel.startsWith("中午")==nextLabel.startsWith("中午")
-                val adjacent=sameKind && nextLabel.removePrefix("中午").toInt()==previousLabel!!.removePrefix("中午").toInt()+1
-                if(prior!=null && prior.end+1==course.start && adjacent) {
-                    last=prior.copy(end=course.end);merged[merged.lastIndex]=last!!
-                } else { last=course;merged+=course }
+        for (subject in subjects.values) {
+            val title = subject.first().name
+            for (group in subject.groupBy { listOf(it.teacher, it.room, it.day, it.weeks) }.values) {
+                var last: Course?=null
+                group.distinctBy { it.start to it.end }.sortedBy { it.start }.forEach { course ->
+                    val prior=last
+                    val previousLabel=prior?.let { value.rows[it.end-1].label }
+                    val nextLabel=value.rows[course.start-1].label
+                    val sameKind=previousLabel!=null && previousLabel.startsWith("中午")==nextLabel.startsWith("中午")
+                    val adjacent=sameKind && nextLabel.removePrefix("中午").toInt()==previousLabel!!.removePrefix("中午").toInt()+1
+                    if(prior!=null && prior.end+1==course.start && adjacent) {
+                        last=prior.copy(end=course.end);merged[merged.lastIndex]=last!!
+                    } else { last=course.copy(name=title);merged+=last!! }
+                }
             }
         }
         val existing=current.courses.associateBy(::contentKey);val identifiers=mutableMapOf<String,String>()

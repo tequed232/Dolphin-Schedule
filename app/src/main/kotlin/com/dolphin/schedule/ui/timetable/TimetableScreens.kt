@@ -237,15 +237,13 @@ internal fun coursePalette(name: String): Pair<Color,Color> {
 @Composable
 fun NativeSearchScreen(data: AppData,model: DolphinViewModel,bottomClearance: androidx.compose.ui.unit.Dp=0.dp) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results=remember(query,data.schedule.courses) { val q=query.trim();data.schedule.courses.filter { q.isEmpty() || listOf(it.name,it.teacher,it.room).any { text -> text.contains(q,true) } }.sortedWith(compareBy<Course>{it.day}.thenBy { it.start }.thenBy { it.name }) }
+    val results=remember(query,data.schedule.courses) { val q=query.trim();data.schedule.courses.filter { q.isEmpty() || listOf(it.name,it.teacher,it.room).any { text -> text.contains(q,true) } }.groupByCourse() }
     Column(Modifier.fillMaxSize().padding(horizontal=20.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical=16.dp),verticalAlignment=Alignment.CenterVertically) { Text("搜索",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={model.startEdit(data)}) { Text("添加课程") } }
         OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),placeholder={Text("课程、教师或教室")},singleLine=true,shape=ContinuousCornerShape(24.dp))
         Text("${results.size} 门课程",Modifier.padding(vertical=16.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp+bottomClearance)) {
-            items(results,key={it.id}) { c ->
-                Column { CourseCard(c,data.schedule,{origin -> model.show(c,null,origin)},Modifier.fillMaxWidth());Text("${WeekNames[c.day-1]} · ${if(c.specificDate!=null)c.specificDate else "第 ${compactWeeks(c.weeks).ifBlank { "无" }} 周"}",Modifier.padding(start=16.dp,top=5.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
+            items(results,key={it.key}) { group -> CourseGroupCard(group,data.schedule) { model.show(it) } }
             if(results.isEmpty())item { Text(if(query.isBlank())"还没有课程，添加后即可在这里查找。" else "没有找到相关课程",Modifier.padding(vertical=30.dp),color=MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }

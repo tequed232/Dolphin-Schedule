@@ -23,8 +23,9 @@ internal fun SchedulePreviewSummary(before: Schedule,after: Schedule,showDate: B
     Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(after.term.name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
-            Text("${after.courses.size} 门课程 · ${after.term.weeks} 周 · ${after.periods.size} 节",style=MaterialTheme.typography.bodyMedium)
+            Text("${after.courseGroups.size} 门课程 · ${after.term.weeks} 周 · ${after.periods.size} 节",style=MaterialTheme.typography.bodyMedium)
             if(showDate)Text("开学日期：${after.term.startDate}",style=MaterialTheme.typography.bodyMedium)
+            if (after.courses.size != after.courseGroups.size) Text("共 ${after.courses.size} 条上课安排，以下按安排核对变更", style=MaterialTheme.typography.bodySmall)
             Text(if(difference.hasChanges)"新增 ${difference.added.size} · 修改 ${difference.modified.size} · 移除 ${difference.removed.size}" else "课程、学期与作息没有变化",style=MaterialTheme.typography.bodyMedium)
             val changes=listOfNotNull(if(difference.termChanged)"学期名称" else null,if(difference.weeksChanged)"学期周数" else null,
                 if(difference.dateChanged)"开学日期" else null,if(difference.timesChanged)"逐节作息" else null)

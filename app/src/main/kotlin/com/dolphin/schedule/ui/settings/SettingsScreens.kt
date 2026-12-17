@@ -35,7 +35,7 @@ import com.dolphin.schedule.ui.importing.NativeImportScreen
 import com.dolphin.schedule.ui.notifications.NativeNotificationSettings
 import com.dolphin.schedule.ui.support.NativeAboutScreen
 import com.dolphin.schedule.ui.support.NativeUpdateScreen
-import com.dolphin.schedule.ui.timetable.CourseCard
+import com.dolphin.schedule.ui.timetable.CourseGroupCard
 import com.dolphin.schedule.ui.timetable.EditorField
 import com.dolphin.schedule.ui.timetable.HomeIcon
 import com.dolphin.schedule.ui.timetable.HomeSymbol
@@ -62,7 +62,7 @@ fun NativeSettingsScreen(data: AppData,model: DolphinViewModel,scroll: androidx.
                         maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     HomeSymbol(HomeIcon.NEXT,Modifier.size(18.dp))
                 }
-                Text("${schedule.courses.size} 门课程   ·   ${schedule.term.weeks} 周   ·   每天 ${schedule.periods.size} 节",
+                Text("${schedule.courseGroups.size} 门课程   ·   ${schedule.term.weeks} 周   ·   每天 ${schedule.periods.size} 节",
                     style=MaterialTheme.typography.bodyMedium)
                 if(week in 1..schedule.term.weeks) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -94,7 +94,7 @@ private fun SettingsGroup(title: String,pages: List<NativePage>,model: DolphinVi
                     val summary=when(page) {
                         NativePage.TERM -> data.schedule.term.startDate
                         NativePage.TIMES -> "${data.schedule.periods.size} 节"
-                        NativePage.MANAGE -> "${data.schedule.courses.size} 门"
+                        NativePage.MANAGE -> "${data.schedule.courseGroups.size} 门"
                         NativePage.NOTIFICATIONS -> if(data.settings.notificationsEnabled)"已开启" else "已关闭"
                         NativePage.APPEARANCE -> when(data.settings.mode) { "dark"->"深色";"light"->"浅色";else->"跟随系统" }
                         NativePage.BACKGROUND -> if(data.settings.backgroundEnabled && data.background!=null)"自定义" else "默认"
@@ -144,7 +144,7 @@ fun NativeSettingsPage(page: NativePage,data: AppData,model: DolphinViewModel,on
             NativePage.SAFE_AREA -> NativeSafeAreaSettings(data,model)
             NativePage.MANAGE -> LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 item { Button(onClick={model.startEdit(data)},modifier=Modifier.fillMaxWidth()) { Text("添加课程") } }
-                items(data.schedule.courses.sortedWith(compareBy<Course>{it.day}.thenBy { it.start }.thenBy { it.name }),key={it.id}) { c -> CourseCard(c,data.schedule,{origin -> model.show(c,null,origin)},Modifier.fillMaxWidth()) }
+                items(data.schedule.courseGroups,key={it.key}) { group -> CourseGroupCard(group,data.schedule) { model.show(it) } }
                 if(data.schedule.courses.isEmpty())item { Text("还没有课程",Modifier.padding(20.dp),color=MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             NativePage.TERM -> TermSettings(data,model)
@@ -257,5 +257,5 @@ private fun BackupSettings(data: AppData,model: DolphinViewModel) {
         OutlinedButton(enabled=!working && !model.busy,onClick={restore.launch(arrayOf("application/json","text/plain","application/octet-stream"))}) { Text("从备份恢复") }
         if(working)LinearProgressIndicator(Modifier.fillMaxWidth())
     }
-    pending?.let { candidate -> AlertDialog(onDismissRequest={if(!model.busy)pending=null},title={Text("恢复这份备份？")},text={Text("${candidate.schedule.term.name}\n${candidate.schedule.courses.size} 门课程 · ${candidate.books.size} 份教材\n\n当前课表、教材与偏好会被替换，请先导出当前备份。")},confirmButton={TextButton(enabled=!model.busy,onClick={model.change("备份已恢复",after={pending=null}) { current -> require(current==expected) { "当前数据已变化，请重新选择备份核对；已保存的数据保留" };candidate }}) { Text("确认恢复") }},dismissButton={TextButton(enabled=!model.busy,onClick={pending=null}) { Text("取消") }}) }
+    pending?.let { candidate -> AlertDialog(onDismissRequest={if(!model.busy)pending=null},title={Text("恢复这份备份？")},text={Text("${candidate.schedule.term.name}\n${candidate.schedule.courseGroups.size} 门课程 · ${candidate.books.size} 份教材\n\n当前课表、教材与偏好会被替换，请先导出当前备份。")},confirmButton={TextButton(enabled=!model.busy,onClick={model.change("备份已恢复",after={pending=null}) { current -> require(current==expected) { "当前数据已变化，请重新选择备份核对；已保存的数据保留" };candidate }}) { Text("确认恢复") }},dismissButton={TextButton(enabled=!model.busy,onClick={pending=null}) { Text("取消") }}) }
 }

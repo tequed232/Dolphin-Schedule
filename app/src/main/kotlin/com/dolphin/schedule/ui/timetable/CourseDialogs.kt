@@ -1,6 +1,7 @@
 package com.dolphin.schedule.ui.timetable
 
 import com.dolphin.schedule.ui.navigation.rememberPredictivePageBack
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.graphicsLayer
 import com.dolphin.schedule.ui.common.DolphinMotion
@@ -89,7 +90,7 @@ private fun DetailLine(label: String,value: String) {
 }
 
 @Composable
-fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel,reduced: Boolean=false) {
+fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel,reduced: Boolean=false, drawer: AnimatedVisibilityScope?=null) {
     val insets=dolphinInsets(data.settings)
     val seed=plan.seed
     var name by rememberSaveable { mutableStateOf(seed.name) }
@@ -182,14 +183,19 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel,reduced: B
     }
     if(plan.inline) {
         val back=rememberPredictivePageBack(enabled=!model.busy,route=plan.seed.id,reduced=reduced,sheet=true,preview=!dirty,hasLeft={model.edit==null}) { close() }
+        val exitTime = if (reduced || back.progress() >= 1f) 0 else 240
+        val panelExit = drawer?.run { Modifier.animateEnterExit(enter=EnterTransition.None,
+            exit=slideOutVertically(tween(exitTime,easing=DolphinMotion.standard)) { it }) } ?: Modifier
+        val scrimExit = drawer?.run { Modifier.animateEnterExit(enter=EnterTransition.None,
+            exit=fadeOut(tween(exitTime))) } ?: Modifier
         var panelHeight by remember { mutableIntStateOf(0) }
         val entrance=remember { Animatable(if(reduced)1f else 0f) }
         LaunchedEffect(entrance) { entrance.animateTo(1f,tween(DolphinMotion.SHEET,easing=DolphinMotion.enter)) }
         val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Box(Modifier.fillMaxSize().imePadding().testTag("inline-course-editor")) {
-            Box(Modifier.matchParentSize().graphicsLayer { alpha=entrance.value*(1f-back.progress()) }.background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
+            Box(Modifier.matchParentSize().then(scrimExit).graphicsLayer { alpha=entrance.value*(1f-back.progress()) }.background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
             Surface(
-                modifier=Modifier.align(Alignment.BottomCenter).then(back.foreground).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))
+                modifier=Modifier.align(Alignment.BottomCenter).then(panelExit).then(back.foreground).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))
                     .fillMaxWidth().fillMaxHeight(if (imeVisible) 1f else .83f).testTag("inline-course-panel")
                     .onSizeChanged { panelHeight = it.height }
                     .offset { IntOffset(0, if (imeVisible) 0 else (panelHeight * (1f - entrance.value)).toInt()) },

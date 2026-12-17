@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -66,8 +67,13 @@ internal fun PageMotion(
     }
     SideEffect { history.slide = slide }
     val moving = !instant && preview == null && slide.from != null
+    val nested = slide.from?.let { it.depth != current.depth || it.tab == MainTab.SEARCH || current.tab == MainTab.SEARCH } == true
+    val pushing = slide.sign > 0
+    val stackMotion = remember(slide) {
+        cardMotion { if (pushing) 1f - slide.progress.value else slide.progress.value }
+    }
     LaunchedEffect(slide, moving) {
-        if (moving) slide.progress.animateTo(1f, tween(DolphinMotion.PAGE, easing = DolphinMotion.standard))
+        if (moving) slide.progress.animateTo(1f, tween(if (nested) 360 else DolphinMotion.PAGE, easing = DolphinMotion.standard))
         else slide.progress.snapTo(1f)
     }
     val finished by remember(slide) { derivedStateOf { slide.progress.value >= 1f } }
@@ -86,10 +92,15 @@ internal fun PageMotion(
                     }
                 }
             }
-            Column(layer.graphicsLayer {
+            val transform = when {
+                !moving || !nested || finished -> Modifier
+                active == pushing -> Modifier.zIndex(1f).then(stackMotion.foreground)
+                else -> stackMotion.destination
+            }
+            Column(transform.then(layer).graphicsLayer {
                 // A single clock keeps the two page edges flush.
                 val position = if (active) 1f - slide.progress.value else -slide.progress.value
-                translationX = if (moving) size.width * slide.sign * position else 0f
+                translationX = if (moving && !nested) size.width * slide.sign * position else 0f
             }) { content(route,!active) }
         }
     }

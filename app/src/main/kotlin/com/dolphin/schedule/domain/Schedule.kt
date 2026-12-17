@@ -15,7 +15,9 @@ data class Course(
     val day: Int, val start: Int, val end: Int, val weeks: List<Int>, val color: String = "sage", val notes: String = "",
     val temporary: Boolean = false, val specificDate: String? = null, val source: String = "manual",
 )
-data class Schedule(val term: Term, val periods: List<Period>, val courses: List<Course> = emptyList(), val importNotes: List<String> = emptyList())
+data class Schedule(val term: Term, val periods: List<Period>, val courses: List<Course> = emptyList(), val importNotes: List<String> = emptyList()) {
+    internal val courseGroups by lazy { courses.groupByCourse() }
+}
 data class Book(val title: String = "", val publisher: String = "", val edition: String = "", val cover: String? = null, val text: String = "", val source: String = "manual")
 data class Background(val url: String, val name: String, val width: Int, val height: Int, val sourceWidth: Int, val sourceHeight: Int)
 data class AcademicHistory(val school: String, val term: String, val importedAt: String, val before: Schedule, val after: Schedule)

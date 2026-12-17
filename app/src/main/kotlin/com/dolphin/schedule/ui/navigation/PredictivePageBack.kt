@@ -80,12 +80,13 @@ internal fun rememberPredictivePageBack(
     val distance=with(LocalDensity.current) { 16.dp.toPx() }
     val foreground = Modifier.graphicsLayer {
         val value=if(animate)progress.value else 0f
-        scaleX=1f - .08f * value;scaleY=scaleX
+        scaleX=if (sheet) 1f else 1f - .08f * value
+        scaleY=scaleX
         translationX=if(sheet) 0f else distance * value * (if (edge == 0) 1f else -1f)
-        translationY=if(sheet) size.height*value*(if(preview) .32f+.68f*value else .13f) else 0f
-        alpha = if (preview) 1f - .12f * value else 1f
+        translationY=if(sheet) size.height*value*(if(preview) 1f else .13f) else 0f
+        alpha = 1f
         transformOrigin=if(sheet) TransformOrigin(.5f,1f) else TransformOrigin(if(edge==0)1f else 0f,.5f)
-        shape=ContinuousCornerShape((24f*value).dp);clip=value>0f
+        shape=ContinuousCornerShape((24f*value).dp);clip=!sheet && value>0f
     }
     return PredictiveBackMotion(foreground, Modifier, false) { if(animate)progress.value else 0f }
 }

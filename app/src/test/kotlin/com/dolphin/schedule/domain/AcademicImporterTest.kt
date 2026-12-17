@@ -23,6 +23,26 @@ class AcademicImporterTest {
         assertEquals(2, meetings.distinctBy { it.id }.size)
         assertEquals(listOf("rose","rose"), meetings.map { it.color })
     }
+    @Test fun thirtyTwoWebMeetingsAreEightSubjectsEvenWithDifferentTeachersAndRooms() {
+        val raw = snapshot()
+        val rows = raw.rows.mapIndexed { index, row ->
+            row.copy(cells=List(7) { day ->
+                if (day != 0) emptyList() else List(8) { subject ->
+                    AcademicBlock("课程" + subject, "1-12", "教师" + index, "教室" + index)
+                }
+            })
+        }
+        val schedule = AcademicImporter.convert(raw.copy(rows=rows), defaultSchedule())
+        assertEquals(32, schedule.courses.size)
+        assertEquals(8, schedule.courseGroups.size)
+        for (subject in schedule.courseGroups) {
+            assertEquals(4, subject.meetings.distinctBy { it.teacher }.size)
+            assertEquals(4, subject.meetings.distinctBy { it.room }.size)
+            assertEquals(1, subject.meetings.distinctBy { it.color }.size)
+        }
+        val restored = schedule.copy(courses=schedule.courses.reversed())
+        assertEquals(schedule.courseGroups, restored.courseGroups)
+    }
     @Test fun countNamesNoonWeeksAndConsecutiveCourseMergingComeFromSource() {
         val result=AcademicImporter.convert(snapshot(),defaultSchedule())
         assertEquals(4,result.periods.size);assertEquals(listOf("1","2","中午1","3"),result.periods.map { it.label })
