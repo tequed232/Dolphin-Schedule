@@ -44,8 +44,6 @@ import kotlin.math.abs
 @Composable
 fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: androidx.compose.ui.unit.Dp=0.dp) {
     val date=model.selectedDate
-    var drag by remember { mutableFloatStateOf(0f) }
-    val threshold=with(LocalDensity.current) { 72.dp.toPx() }
     val courses=remember(data.schedule,date) { coursesOn(data.schedule,date) }
     var previousDate by remember { mutableStateOf(date) }
     val dayOffset=remember { Animatable(0f) }
@@ -65,8 +63,6 @@ fun NativeDayScreen(data: AppData,model: DolphinViewModel,bottomClearance: andro
             item { Column(Modifier.graphicsLayer {
                 translationX=18.dp.toPx()*dayOffset.value
                 alpha=1f-.1f*abs(dayOffset.value)
-            }.pointerInput(date) {
-            detectHorizontalDragGestures(onDragStart={drag=0f},onDragCancel={drag=0f},onDragEnd={if(kotlin.math.abs(drag)>=threshold)model.moveDate(if(drag<0)1 else -1);drag=0f}) { change,amount -> change.consume();drag+=amount }
             },verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(courses.isEmpty())Surface(shape=ContinuousCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {

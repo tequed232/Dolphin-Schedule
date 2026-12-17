@@ -181,7 +181,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel,reduced: B
         if(discard)AlertDialog(onDismissRequest={discard=false},title={Text("放弃这次修改？")},text={Text("尚未保存的内容会被丢弃。")},confirmButton={TextButton(onClick={discard=false;model.cancelEdit()}) { Text("放弃修改") }},dismissButton={TextButton(onClick={discard=false}) { Text("继续编辑") }})
     }
     if(plan.inline) {
-        val back=rememberPredictivePageBack(enabled=!model.busy,route=plan.seed.id,reduced=reduced,sheet=true,preview=!dirty) { close() }
+        val back=rememberPredictivePageBack(enabled=!model.busy,route=plan.seed.id,reduced=reduced,sheet=true,preview=!dirty,hasLeft={model.edit==null}) { close() }
         var panelHeight by remember { mutableIntStateOf(0) }
         val entrance=remember { Animatable(if(reduced)1f else 0f) }
         LaunchedEffect(entrance) { entrance.animateTo(1f,tween(DolphinMotion.SHEET,easing=DolphinMotion.enter)) }

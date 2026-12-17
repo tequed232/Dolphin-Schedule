@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.*
 import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -80,13 +79,11 @@ internal fun lunarDate(date: LocalDate): String {
 }
 
 @Composable
-internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp,mode: CalendarMode) {
+internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp,mode: CalendarMode,months: LazyListState) {
     val date=model.selectedDate
     val monthly=mode==CalendarMode.MONTH
     val start=YearMonth.of(1900,1)
-    val index=(date.year-1900)*12+date.monthValue-1
-    val months=rememberLazyListState(index)
-    var displayedIndex by remember(months) { mutableIntStateOf(index) }
+    val displayedIndex by remember(months) { derivedStateOf { months.firstVisibleItemIndex } }
     val visible=if(monthly)start.plusMonths(displayedIndex.toLong()) else YearMonth.from(date)
     val colors=MaterialTheme.colorScheme
     val week=weekOf(if(monthly && visible!=YearMonth.from(date))visible.atDay(1) else date,data.schedule.term.startDate)
@@ -101,16 +98,6 @@ internal fun CalendarContent(data: AppData,model: DolphinViewModel,clearance: Dp
             QuickTools(data,model)
         }
         if(monthly) {
-            var anchor by rememberSaveable { mutableStateOf(date.toString()) }
-            var request by rememberSaveable { mutableIntStateOf(model.todayRequest) }
-            LaunchedEffect(date,model.todayRequest) {
-                if(anchor!=date.toString() || request!=model.todayRequest) {
-                    months.scrollToItem(index)
-                    anchor=date.toString()
-                    request=model.todayRequest
-                }
-                snapshotFlow { months.firstVisibleItemIndex }.collect { displayedIndex=it }
-            }
             Row(Modifier.padding(horizontal=8.dp)) { WeekNames.forEach { Box(Modifier.weight(1f),contentAlignment=Alignment.Center) { Text(it,style=MaterialTheme.typography.labelMedium) } } }
             LazyColumn(Modifier.testTag("calendar-months"),state=months,contentPadding=PaddingValues(bottom=clearance)) {
                 items((10000-1900)*12,key={it}) { n ->
@@ -168,9 +155,10 @@ private fun DateCell(day: LocalDate,model: DolphinViewModel,data: AppData,modifi
         }
         val total=courses.size
         if(month) {
+            val palette = courses.singleOrNull()?.let { coursePalette(it.color) }
             val label=when { total==0 -> "";total>1 -> "还有${total}项";else -> courses.first().name }
-            Box(Modifier.fillMaxWidth().padding(1.dp).background(if(total==0)Color.Transparent else colors.secondaryContainer,ContinuousCornerShape(6.dp)).padding(2.dp),contentAlignment=Alignment.Center) {
-                Text(label,fontSize=9.sp,lineHeight=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=colors.onSecondaryContainer)
+            Box(Modifier.fillMaxWidth().padding(1.dp).background(if(total==0)Color.Transparent else palette?.first ?: colors.secondaryContainer,ContinuousCornerShape(6.dp)).padding(2.dp),contentAlignment=Alignment.Center) {
+                Text(label,fontSize=9.sp,lineHeight=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=palette?.second ?: colors.onSecondaryContainer)
             }
         } else Box(Modifier.padding(top=4.dp).size(5.dp).background(if(total>0)colors.secondary else Color.Transparent,CircleShape))
     }

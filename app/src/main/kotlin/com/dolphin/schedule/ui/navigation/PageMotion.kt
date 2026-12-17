@@ -1,14 +1,19 @@
 package com.dolphin.schedule.ui.navigation
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.testTag
 import com.dolphin.schedule.ui.CalendarMode
 import com.dolphin.schedule.ui.MainTab
 import com.dolphin.schedule.ui.NativePage
@@ -19,38 +24,73 @@ internal data class PageLocation(
     val welcome: Boolean = false,
 )
 
+private class Slide(val from: PageLocation?, val to: PageLocation, start: Float) {
+    val progress = Animatable(start)
+    val sign = if (from == null) 0 else direction(from, to)
+}
+
+private class History(var slide: Slide)
+
+private fun direction(from: PageLocation, to: PageLocation) = when {
+    to.depth != from.depth -> if (to.depth > from.depth) 1 else -1
+    // Enum.compareTo returns the ordinal gap. Even a jump across three tabs travels one viewport.
+    to.tab != from.tab -> if (to.tab > from.tab) 1 else -1
+    to.mode < from.mode -> -1
+    else -> 1
+}
+
+// Only the active route and one neighbour may be mounted. The preview keeps
+// its composition, scroll position and saveable state when it becomes current.
 @Composable
-internal fun Transition<PageLocation>.PageMotion(
+internal fun PageMotion(
+    current: PageLocation,
     instant: Boolean,
+    preview: PageLocation? = null,
+    foreground: Modifier = Modifier,
+    destination: Modifier = Modifier,
     content: @Composable (PageLocation, Boolean) -> Unit,
 ) {
-    AnimatedContent(transitionSpec = {
-        if (instant) (EnterTransition.None togetherWith ExitTransition.None).using(null)
-        else {
-            val nested = initialState.depth != targetState.depth ||
-                initialState.tab == MainTab.SEARCH || targetState.tab == MainTab.SEARCH
-            val direction = when {
-                targetState.depth != initialState.depth -> targetState.depth.compareTo(initialState.depth)
-                targetState.tab != initialState.tab -> targetState.tab.compareTo(initialState.tab)
-                targetState.mode < initialState.mode -> -1
-                else -> 1
-            }
-            val enter = slideInHorizontally(tween(DolphinMotion.PAGE,easing=DolphinMotion.enter)) {
-                direction * it / if (nested) 5 else 12
-            } + fadeIn(tween(190, delayMillis=45))
-            val exit = slideOutHorizontally(tween(170,easing=DolphinMotion.standard)) {
-                -direction * it / if (nested) 9 else 18
-            } + fadeOut(tween(125))
-            (enter togetherWith exit).using(null)
+    val history = remember { History(Slide(null, current, 1f)) }
+    val slide = remember(current) {
+        val last = history.slide
+        // A third tap before the first frame must not expose an unseen tab.
+        val origin = if (last.from != null && last.progress.value == 0f) last.from else last.to
+        val from = origin.takeUnless { instant || it == current }
+        // Reverse the same pair at its current position, including rapid Dock taps.
+        val start = when {
+            from == null -> 1f
+            current == last.from -> 1f - last.progress.value
+            else -> 0f
         }
-    }) { route ->
-        val outgoing = route != targetState
-        // 已离场的内容仍会绘制几帧，不能再响应点击或被读屏选中。
-        val modifier = if (!outgoing) Modifier else Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        Slide(from, current, start)
+    }
+    SideEffect { history.slide = slide }
+    val moving = !instant && preview == null && slide.from != null
+    LaunchedEffect(slide, moving) {
+        if (moving) slide.progress.animateTo(1f, tween(DolphinMotion.PAGE, easing = DolphinMotion.standard))
+        else slide.progress.snapTo(1f)
+    }
+    val finished by remember(slide) { derivedStateOf { slide.progress.value >= 1f } }
+    val neighbour = preview ?: slide.from.takeIf { moving && !finished }
+    Box(Modifier.clipToBounds()) {
+        for (route in listOfNotNull(neighbour,current)) key(route) {
+            val active = route == current
+            val underneath = !active && preview != null
+            val layer = if (active) foreground.testTag("page-content") else {
+                (if (underneath) destination else Modifier).clearAndSetSemantics {
+                    if (underneath) testTag = "back-preview"
+                    hideFromAccessibility()
+                }.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                }
             }
+            Column(layer.graphicsLayer {
+                // A single clock keeps the two page edges flush.
+                val position = if (active) 1f - slide.progress.value else -slide.progress.value
+                translationX = if (moving) size.width * slide.sign * position else 0f
+            }) { content(route,!active) }
         }
-        Column(modifier) { content(route,outgoing) }
     }
 }

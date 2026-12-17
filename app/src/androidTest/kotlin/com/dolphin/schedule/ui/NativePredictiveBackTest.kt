@@ -62,6 +62,23 @@ class NativePredictiveBackTest {
         }
         compose.waitForIdle()
     }
+    @Test fun horizontalSwipeCancelsThenSwitchesTabsAndPopsOneChild() {
+        compose.runOnIdle { model.select(MainTab.SETTINGS) }
+        val page = compose.onNodeWithTag("page-content")
+        page.performTouchInput { swipe(center, center.copy(x=width*.63f), 250) }
+        compose.runOnIdle { assertEquals(MainTab.SETTINGS, model.tab) }
+        page.performTouchInput { swipeRight(durationMillis=400) }
+        compose.runOnIdle { assertEquals(MainTab.OVERVIEW, model.tab) }
+        page.performTouchInput { swipeLeft(durationMillis=400) }
+        compose.runOnIdle {
+            assertEquals(MainTab.SETTINGS, model.tab)
+            model.open(NativePage.APPEARANCE)
+            model.open(NativePage.SAFE_AREA)
+        }
+        page.performTouchInput { swipeRight(durationMillis=400) }
+        compose.runOnIdle { assertEquals(listOf(NativePage.APPEARANCE), model.pages.toList()) }
+    }
+
     @Test fun cancellationRestoresPageAndCompletionPopsExactlyOneLevel() {
         compose.runOnUiThread { model.open(NativePage.APPEARANCE);model.open(NativePage.SAFE_AREA) }
         compose.waitForIdle()
