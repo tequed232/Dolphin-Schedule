@@ -56,12 +56,10 @@ internal fun DaySummary(date: LocalDate,now: LocalDateTime,courses: List<Course>
             HomeSymbol(HomeIcon.NEXT,Modifier.size(18.dp).rotate(if(expanded)-90f else 90f),colors.onSurfaceVariant)
         }
         if(expanded) {
-            val spans=remember(courses,data.schedule.periods) {
-                courses.mapNotNull { c ->
-                    val from=minutes(data.schedule.periods[c.start-1].start) ?: return@mapNotNull null
-                    val to=minutes(data.schedule.periods[c.end-1].end) ?: return@mapNotNull null
-                    from to to
-                }
+            val spans = courses.mapNotNull { course ->
+                val from = minutes(data.schedule.periods[course.start-1].start) ?: return@mapNotNull null
+                val to = minutes(data.schedule.periods[course.end-1].end) ?: return@mapNotNull null
+                Triple(from, to, coursePalette(course.color).second)
             }
             val first=minOf(8,(spans.minOfOrNull { it.first } ?: 480)/60)
             val last=maxOf(22,((spans.maxOfOrNull { it.second } ?: 1320)+59)/60)
@@ -75,7 +73,7 @@ internal fun DaySummary(date: LocalDate,now: LocalDateTime,courses: List<Course>
                         drawLine(color,Offset(x(a)+inset,center.y),Offset(x(b)-inset,center.y),6.dp.toPx(),StrokeCap.Round)
                     }
                     bar(first*60,end*60,colors.onSurface.copy(alpha=.13f))
-                    spans.forEach { (a,b) -> bar(a,b,colors.secondary) }
+                    spans.forEach { (a,b,ink) -> bar(a,b,ink) }
                     val minute=now.hour*60+now.minute
                     if(delta==0L && data.settings.showCurrentTimeLine && minute in first*60..end*60) {
                         drawLine(colors.surface,Offset(x(minute),1.dp.toPx()),Offset(x(minute),size.height-1.dp.toPx()),4.dp.toPx())
@@ -104,7 +102,7 @@ internal fun DayCourseRow(course: Course,date: LocalDate,data: AppData,model: Do
         shape=ContinuousCornerShape(20.dp),color=background) {
         Row(Modifier.height(IntrinsicSize.Min).padding(horizontal=14.dp,vertical=12.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.fillMaxHeight().width(3.dp).background(colors.secondary,CircleShape))
+            Box(Modifier.fillMaxHeight().width(3.dp).background(coursePalette(course.color).second,CircleShape))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(course.name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,
                     maxLines=2,overflow=TextOverflow.Ellipsis,color=colors.onSurface)

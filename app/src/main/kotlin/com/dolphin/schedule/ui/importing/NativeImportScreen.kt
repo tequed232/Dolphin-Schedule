@@ -1,5 +1,7 @@
 package com.dolphin.schedule.ui.importing
 
+import com.dolphin.schedule.ui.timetable.coursePalette
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -121,7 +123,8 @@ fun NativeImportScreen(data: AppData,model: DolphinViewModel,onAcademic: (Boolea
                 } }
                 item { TextButton(onClick={showCourses=!showCourses}) { Text(if(showCourses)"收起课程预览" else "展开课程预览 · ${preview.courses.size} 门") } }
                 if(showCourses)items(preview.courses,key={it.id}) { c ->
-                    Surface(shape=ContinuousCornerShape(20.dp),color=MaterialTheme.colorScheme.surface) {
+                    val (background, ink) = coursePalette(c.color)
+                    Surface(shape=ContinuousCornerShape(20.dp),color=background,contentColor=ink) {
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                             Text(c.name,fontWeight=FontWeight.SemiBold)
                             Text("周${"一二三四五六日"[c.day-1]} · ${coursePeriod(c,preview)}",style=MaterialTheme.typography.bodyMedium)

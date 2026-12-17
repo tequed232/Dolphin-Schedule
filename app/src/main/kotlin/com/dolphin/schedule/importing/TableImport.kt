@@ -132,7 +132,7 @@ object TableImport {
             }
         }
         require(raw.isNotEmpty() || times.isNotEmpty() || rests.isNotEmpty()) { errors.joinToString("\n").ifBlank { "没有识别到课程或作息，请调整映射" } }
-        val validation=current.copy(periods=(0 until MAX_PERIODS).map { current.periods.getOrNull(it) ?: Period("","") })
+        val validation=current.copy(courses=emptyList(),periods=(0 until MAX_PERIODS).map { current.periods.getOrNull(it) ?: Period("","") })
         val normalized=mutableListOf<Course>();val valid=mutableListOf<Map<String,Any?>>()
         raw.forEach { item ->
             rowTime(item,1,1)

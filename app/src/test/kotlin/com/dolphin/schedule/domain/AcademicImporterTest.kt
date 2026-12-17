@@ -9,6 +9,20 @@ class AcademicImporterTest {
         val rows=times.map { (label,start,end) -> AcademicRow(label,start,end,List(7) { day -> if(day==3 && label in listOf("1","2")) listOf(AcademicBlock("合成课程","4;6-9;12-18","示例教师","示例教室")) else if(day==1 && label=="中午1") listOf(AcademicBlock("午间实践","1-21双","示例教师","--")) else emptyList() }) }
         return AcademicSnapshot("2026-2027-1",1,21,rows,"2026-09-01")
     }
+    @Test fun roomChangesKeepSeparateMeetingsWithTheSameColor() {
+        val raw = snapshot()
+        val old = AcademicImporter.convert(raw,defaultSchedule()).courses.first().copy(color="rose")
+        val rows = raw.rows.map { row ->
+            if (row.label != "2") row else row.copy(cells=row.cells.map { cell ->
+                cell.map { it.copy(room="另一间教室") }
+            })
+        }
+        val current = defaultSchedule().copy(courses=listOf(old))
+        val meetings = AcademicImporter.convert(raw.copy(rows=rows),current).courses.filter { it.name==old.name }
+        assertEquals(listOf("示例教室","另一间教室"), meetings.map { it.room })
+        assertEquals(2, meetings.distinctBy { it.id }.size)
+        assertEquals(listOf("rose","rose"), meetings.map { it.color })
+    }
     @Test fun countNamesNoonWeeksAndConsecutiveCourseMergingComeFromSource() {
         val result=AcademicImporter.convert(snapshot(),defaultSchedule())
         assertEquals(4,result.periods.size);assertEquals(listOf("1","2","中午1","3"),result.periods.map { it.label })

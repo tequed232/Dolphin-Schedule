@@ -10,6 +10,30 @@ class FileImportTest {
     private val current=defaultSchedule().copy(term=Term("原学期","2026-09-01",20),courses=listOf(Course(id="保留-ID",name="保留课程",day=1,start=1,end=2,weeks=listOf(1,3,7))))
     private fun csv(raw: String)=TableImport.parseSheet(ImportSheet("课表",TableImport.csv(raw)),current)
     private fun fails(block: ()->Unit) { assertTrue(runCatching(block).isFailure) }
+    @Test fun matchingNamesShareColorAcrossRoomsAndRowOrder() {
+        val rows = listOf("数学,1,1,A","英语,2,3,B","数学,4,2,C")
+        fun parse(input: List<String>) = csv("课程名称,星期,节次,教室\n"+input.joinToString("\n")).schedule.courses
+        val courses = parse(rows)
+        assertEquals(listOf("A","C"),courses.filter { it.name=="数学" }.map { it.room })
+        assertEquals(courses.first().color,courses.last().color)
+        assertNotEquals(courses.first().color,courses[1].color)
+        assertEquals(courses.map { it.color },parse(rows.reversed()).reversed().map { it.color })
+        val explicit = FileNormalizer.json("""[{"name":"数学","day":1,"start":1},{"name":"数学","day":2,"start":3,"color":"blue"}]""",current)
+        assertEquals(listOf("blue","blue"),explicit.schedule.courses.map { it.color })
+    }
+    @Test fun importedClassKeepsItsColorAfterRoomChangeAndBackupKeepsIndividualColors() {
+        val old = current.courses.single().copy(name="英语（１）", color="rose", room="A")
+        val previous = current.copy(courses=listOf(old))
+        val moved = FileNormalizer.json("""[{"name":"英语(1)","day":3,"start":4,"room":"B"}]""", previous)
+        assertEquals("rose", moved.schedule.courses.single().color)
+        assertEquals("B", moved.schedule.courses.single().room)
+
+        val first = old.copy(name="英语")
+        val second = first.copy(id="second", color="blue", day=3, room="B")
+        val backup = current.copy(courses=listOf(first,second))
+        val restored = FileNormalizer.json(AppDataCodec.encodeSchedule(backup).toString(),current)
+        assertEquals(backup.courses, restored.schedule.courses)
+    }
     @Test fun jsonWrappersChineseAliasesAndOddEvenWeeksAreNormalized() {
         val result=FileNormalizer.json("""说明：```json
             {"data":[{"课程名称":"高等数学","星期":"周三","节次":"3-4","周次":"1-19(单)","教师":"陈老师","教室":"16-203"}]} 后续说明

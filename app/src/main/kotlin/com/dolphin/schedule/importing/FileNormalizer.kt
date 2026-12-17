@@ -64,7 +64,8 @@ object FileNormalizer {
             val courses=pick(data,"courses","lessons","items","list") as? List<*> ?: throw original
             if(courses.isEmpty() || courses.size>2000)throw original
             val valid=mutableListOf<Any?>();val errors=mutableListOf<String>()
-            courses.forEachIndexed { i,c -> runCatching { normalize(data+mapOf("courses" to listOf(c)),current) }.onSuccess { valid+=c }.onFailure { errors+="第 ${i+1} 条：${it.message}" } }
+            val validation = current.copy(courses=emptyList())
+            courses.forEachIndexed { i,c -> runCatching { normalize(data+mapOf("courses" to listOf(c)),validation) }.onSuccess { valid+=c }.onFailure { errors+="第 ${i+1} 条：${it.message}" } }
             if(valid.isEmpty())throw original
             normalize(data+mapOf("courses" to valid,"lessons" to null,"items" to null,"list" to null),current).let { it.copy(errors=errors,schedule=it.schedule.copy(importNotes=it.schedule.importNotes+"跳过 ${errors.size} 项，请核对错误明细。")) }
         }
@@ -147,14 +148,15 @@ object FileNormalizer {
                 val specific=text(c["specificDate"]).ifBlank { null };specific?.let { require(runCatching { LocalDate.parse(it).year in 1900..9999 }.getOrDefault(false)) { "课程日期无效" } }
                 Course(id=if(backup)c["id"] as String else java.util.UUID.randomUUID().toString(),name=name,teacher=text(pick(c,"teacher","teacherName","教师","老师")),room=room,
                     day=specific?.let { LocalDate.parse(it).dayOfWeek.value } ?: day(pick(c,"day","weekday","weekDay","dayOfWeek","星期","周几")),start=slots.first(),end=slots.last(),
-                    weeks=explicit[i] ?: numbers(if(week==null || text(week).isBlank())"1-$weeks" else week,weeks,"周次"),color=text(c["color"]).takeIf { it in COURSE_COLORS } ?: COURSE_COLORS[i%COURSE_COLORS.size],
+                    weeks=explicit[i] ?: numbers(if(week==null || text(week).isBlank())"1-$weeks" else week,weeks,"周次"),color=text(c["color"]).takeIf { it in COURSE_COLORS } ?: if (backup) COURSE_COLORS[i%COURSE_COLORS.size] else "",
                     notes=listOf(text(pick(c,"notes","note","备注")),if(!backup && room!=originalRoom && Regex("[/／]").containsMatchIn(originalRoom))"原始教室：$originalRoom" else "").filter { it.isNotEmpty() }.joinToString("\n"),temporary=c["temporary"]==true,specificDate=specific)
             } catch(failure: Exception) { throw IllegalArgumentException("第 ${i+1} 条课程：${failure.message}",failure) }
         }
+        val colored = if (backup) courses else courses.withImportedColors(current.courses)
         val courseTimes=input.mapIndexedNotNull { i,r -> val p=map(r);val time=timing(mapOf("startTime" to pick(p,"startTime","timeStart","上课时间","开始时间"),"endTime" to pick(p,"endTime","timeEnd","下课时间","结束时间"),"timeRange" to pick(p,"timeRange","time","时间段","时间"))) ?: return@mapIndexedNotNull null;ImportedTime(courses[i].start,courses[i].end,time.first,time.second,i+1) }
         if(inputTimes!=null)courseTimes.forEach { require(periods[it.first-1].start==it.start && periods[it.last-1].end==it.end) { "第 ${it.row} 条课程的时间与逐节时间表不一致" } }
         if(courseTimes.isNotEmpty())periods=applyRests(applyTimes(current.copy(periods=periods),courses,courseTimes,notes),rests)
-        return FilePreview(validateSchedule(Schedule(Term(termName,date,weeks),periods,courses,notes.distinct())))
+        return FilePreview(validateSchedule(Schedule(Term(termName,date,weeks),periods,colored,notes.distinct())))
     }
     private fun normalizedRoom(value: String): String {
         val clean=value.replace(Regex("^(?:教室|地点)[:：]\\s*"),"").replace(Regex("\\s+")," ").trim()
