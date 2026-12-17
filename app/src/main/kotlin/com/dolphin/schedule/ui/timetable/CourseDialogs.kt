@@ -6,10 +6,17 @@ import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.graphicsLayer
 import com.dolphin.schedule.ui.common.DolphinMotion
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.*
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import com.dolphin.schedule.ui.common.ContinuousCornerShape
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,6 +56,7 @@ fun CourseDetails(course: Course,data: AppData,model: DolphinViewModel,reducedMo
     ModalBottomSheet(
         onDismissRequest={if (model.detailId == course.id) model.detailId=null},
         modifier=motion,
+        shape=BottomSheetDefaults.ExpandedShape,
         sheetState=sheetState,
         containerColor=if (origin == null) surface else Color.Transparent,
         contentColor=MaterialTheme.colorScheme.onSurface,
@@ -89,6 +97,7 @@ private fun DetailLine(label: String,value: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel,reduced: Boolean=false, drawer: AnimatedVisibilityScope?=null) {
     val insets=dolphinInsets(data.settings)
@@ -115,7 +124,7 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel,reduced: B
         val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val focus=androidx.compose.ui.platform.LocalFocusManager.current
         Scaffold(
-            modifier=modifier,containerColor=MaterialTheme.colorScheme.background,
+            modifier=modifier,containerColor=if(plan.inline) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
             contentWindowInsets=if(plan.inline)WindowInsets(0,0,0,0) else insets,
             topBar={Row(Modifier.windowInsetsPadding(if(plan.inline)WindowInsets(0,0,0,0) else insets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick={close()},enabled=!model.busy) { Text("取消") }
@@ -189,20 +198,31 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel,reduced: B
         val scrimExit = drawer?.run { Modifier.animateEnterExit(enter=EnterTransition.None,
             exit=fadeOut(tween(exitTime))) } ?: Modifier
         var panelHeight by remember { mutableIntStateOf(0) }
+        val active = !model.busy && !discard && model.edit != null
+        val drag = rememberPanelDrag(panelHeight, active, dirty, ::close)
+        val dragState = rememberDraggableState { drag.move(it) }
         val entrance=remember { Animatable(if(reduced)1f else 0f) }
         LaunchedEffect(entrance) { entrance.animateTo(1f,tween(DolphinMotion.SHEET,easing=DolphinMotion.enter)) }
         val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Box(Modifier.fillMaxSize().imePadding().testTag("inline-course-editor")) {
-            Box(Modifier.matchParentSize().then(scrimExit).graphicsLayer { alpha=entrance.value*(1f-back.progress()) }.background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
+            Box(Modifier.matchParentSize().then(scrimExit).graphicsLayer { alpha=entrance.value*(1f-back.progress())*(1f-drag.fraction) }.background(MaterialTheme.colorScheme.scrim.copy(alpha=.32f)).clickable(onClickLabel="关闭课程编辑",onClick=::close))
             Surface(
-                modifier=Modifier.align(Alignment.BottomCenter).then(panelExit).then(back.foreground).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))
+                modifier=Modifier.align(Alignment.BottomCenter).then(panelExit).then(back.foreground)
+                    .offset { IntOffset(0, drag.offset.toInt()) }
+                    .nestedScroll(drag)
+                    .draggable(dragState, Orientation.Vertical, enabled=active, onDragStopped={ drag.release(it) }).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))
                     .fillMaxWidth().fillMaxHeight(if (imeVisible) 1f else .83f).testTag("inline-course-panel")
                     .onSizeChanged { panelHeight = it.height }
                     .offset { IntOffset(0, if (imeVisible) 0 else (panelHeight * (1f - entrance.value)).toInt()) },
 
-                shape=MaterialTheme.shapes.extraLarge.copy(bottomStart=CornerSize(0.dp),bottomEnd=CornerSize(0.dp)),
-                shadowElevation=8.dp,
-            ) { editor(Modifier.fillMaxSize()) }
+                shape=BottomSheetDefaults.ExpandedShape,
+                color=MaterialTheme.colorScheme.surface,
+            ) {
+                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    BottomSheetDefaults.DragHandle(Modifier.testTag("course-drag-handle"))
+                    editor(Modifier.fillMaxSize())
+                }
+            }
         }
     } else Dialog(onDismissRequest={close()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnBackPress=false)) {
         SystemBarAppearance()
@@ -214,4 +234,68 @@ fun CourseEditor(plan: EditPlan,data: AppData,model: DolphinViewModel,reduced: B
 @Composable
 internal fun EditorField(label: String,value: String,onChange: (String)->Unit,limit: Int,modifier: Modifier=Modifier) {
     OutlinedTextField(value,{onChange(it.take(limit))},modifier.fillMaxWidth(),label={Text(label)},singleLine=true,shape=ContinuousCornerShape(16.dp))
+}
+
+
+// Keep the editor in the activity window so the IME insets are applied only once.
+@Composable
+private fun rememberPanelDrag(height: Int, active: Boolean, dirty: Boolean, close: () -> Unit): PanelDrag {
+    val scope = rememberCoroutineScope()
+    val threshold = with(LocalDensity.current) { 900.dp.toPx() }
+    val latestClose by rememberUpdatedState(close)
+    val drag = remember(scope,threshold) { PanelDrag(scope,threshold) { latestClose() } }
+    SideEffect {
+        drag.height = height
+        drag.enabled = active
+        drag.confirm = dirty
+    }
+    return drag
+}
+
+private class PanelDrag(
+    val scope: kotlinx.coroutines.CoroutineScope,
+    val threshold: Float,
+    val close: () -> Unit,
+) : NestedScrollConnection {
+    var height = 0
+    var enabled = true
+    var confirm = false
+    var offset by mutableFloatStateOf(0f)
+        private set
+    val fraction get() = offset / height.coerceAtLeast(1)
+    private var settling: Job? = null
+
+    fun move(delta: Float): Float {
+        if (!enabled || height == 0) return 0f
+        settling?.cancel()
+        val before = offset
+        offset = (before + delta).coerceIn(0f,height.toFloat())
+        return offset - before
+    }
+
+    fun release(velocity: Float) {
+        if (offset <= 0f) return
+        if (enabled && (velocity > threshold || (fraction >= .35f && velocity > -threshold))) {
+            close()
+            if (!confirm) return
+        }
+        settling?.cancel()
+        settling = scope.launch {
+            animate(offset,0f,animationSpec=tween(190,easing=DolphinMotion.standard)) { v,_ -> offset=v }
+        }
+    }
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+        if (source == NestedScrollSource.UserInput && available.y < 0f && offset > 0f)
+            Offset(0f,move(available.y)) else Offset.Zero
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+        if (source == NestedScrollSource.UserInput && available.y > 0f)
+            Offset(0f,move(available.y)) else Offset.Zero
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        if (offset <= 0f) return Velocity.Zero
+        release(available.y)
+        return Velocity(0f,available.y)
+    }
 }

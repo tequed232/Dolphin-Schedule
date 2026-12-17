@@ -8,6 +8,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -30,7 +33,7 @@ private class Slide(val from: PageLocation?, val to: PageLocation, start: Float)
     val sign = if (from == null) 0 else direction(from, to)
 }
 
-private class History(var slide: Slide)
+private class History(var slide: Slide, var preview: PageLocation? = null)
 
 private fun direction(from: PageLocation, to: PageLocation) = when {
     to.depth != from.depth -> if (to.depth > from.depth) 1 else -1
@@ -56,7 +59,7 @@ internal fun PageMotion(
         val last = history.slide
         // A third tap before the first frame must not expose an unseen tab.
         val origin = if (last.from != null && last.progress.value == 0f) last.from else last.to
-        val from = origin.takeUnless { instant || it == current }
+        val from = origin.takeUnless { instant || it == current || history.preview == current }
         // Reverse the same pair at its current position, including rapid Dock taps.
         val start = when {
             from == null -> 1f
@@ -65,7 +68,7 @@ internal fun PageMotion(
         }
         Slide(from, current, start)
     }
-    SideEffect { history.slide = slide }
+    SideEffect { history.slide = slide; history.preview = preview }
     val moving = !instant && preview == null && slide.from != null
     val nested = slide.from?.let { it.depth != current.depth || it.tab == MainTab.SEARCH || current.tab == MainTab.SEARCH } == true
     val pushing = slide.sign > 0
@@ -97,11 +100,23 @@ internal fun PageMotion(
                 active == pushing -> Modifier.zIndex(1f).then(stackMotion.foreground)
                 else -> stackMotion.destination
             }
+            // Clearing an import draft can replace its entire LazyColumn during pop.
+            // Retain the last drawn preview until the outgoing card leaves the viewport.
+            val frame = if (route.page == NativePage.IMPORT || route.page == NativePage.FILE_IMPORT) {
+                val snapshot = rememberGraphicsLayer()
+                val exiting = !active && !underneath && !pushing
+                Modifier.drawWithContent {
+                    if (!exiting || snapshot.size != androidx.compose.ui.unit.IntSize(size.width.toInt(),size.height.toInt())) {
+                        snapshot.record { this@drawWithContent.drawContent() }
+                    }
+                    drawLayer(snapshot)
+                }
+            } else Modifier
             Column(transform.then(layer).graphicsLayer {
                 // A single clock keeps the two page edges flush.
                 val position = if (active) 1f - slide.progress.value else -slide.progress.value
                 translationX = if (moving && !nested) size.width * slide.sign * position else 0f
-            }) { content(route,!active) }
+            }.then(frame)) { content(route,!active) }
         }
     }
 }

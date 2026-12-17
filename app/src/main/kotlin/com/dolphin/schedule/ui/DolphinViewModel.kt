@@ -239,7 +239,7 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
         date?.let(::selectDate)
         detail = CourseDetailRequest(course.id, origin)
     }
-    fun startEdit(data: AppData,course: Course?=null,temporary: Boolean=false,start: Int=1,day: LocalDate=selectedDate,inline: Boolean=false) {
+    fun startEdit(data: AppData,course: Course?=null,temporary: Boolean=false,start: Int=1,day: LocalDate=selectedDate,inline: Boolean=true) {
         layout.exit()
         detailId=null
         val week=weekOf(day,data.schedule.term.startDate).coerceIn(1,data.schedule.term.weeks)

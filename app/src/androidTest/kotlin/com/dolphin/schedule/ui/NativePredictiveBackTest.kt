@@ -127,6 +127,23 @@ class NativePredictiveBackTest {
         compose.onNodeWithTag("calendar-timeline").assertIsDisplayed()
     }
 
+    @Test fun dragHandleReboundsOnShortPullAndClosesOnLongPull() {
+        val data=(repository.state.value as RepositoryState.Ready).snapshot.data
+        compose.runOnIdle { model.startEdit(data) }
+        val panel=compose.onNodeWithTag("inline-course-panel")
+        val bounds=panel.fetchSemanticsNode().boundsInRoot
+        fun pull(distance: Float) {
+            panel.performTouchInput {
+                swipe(topCenter.copy(y=12f),topCenter.copy(y=distance),durationMillis=600)
+            }
+            compose.waitForIdle()
+        }
+        pull(bounds.height*.10f)
+        assertEquals(bounds.top,panel.fetchSemanticsNode().boundsInRoot.top,1f)
+        pull(bounds.height*.60f)
+        panel.assertDoesNotExist()
+    }
+
     @Test fun inlinePanelMovesWithGestureAndRestoresOnCancel() {
         val data=(repository.state.value as RepositoryState.Ready).snapshot.data
         compose.runOnIdle { model.startEdit(data,inline=true) }

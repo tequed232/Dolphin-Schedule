@@ -1,7 +1,9 @@
 package com.dolphin.schedule.ui.navigation
 
-import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.core.Animatable
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import com.dolphin.schedule.ui.common.ContinuousCornerShape
 import androidx.compose.runtime.*
@@ -12,7 +14,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.dolphin.schedule.ui.common.DolphinMotion
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -30,56 +31,76 @@ internal fun rememberPredictivePageBack(
     reduced: Boolean = false,
     preview: Boolean = false,
     sheet: Boolean = false,
+    confirmBeforeLeaving: Boolean = false,
     hasLeft: () -> Boolean = { false },
     onBack: (previewCompleted: Boolean) -> Unit,
 ): PredictiveBackMotion {
-    val progress=remember(route,enabled) { Animatable(0f) }
+    val dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+    val progress = remember(route,enabled) { mutableFloatStateOf(0f) }
     var edge by remember(route,enabled) { mutableIntStateOf(0) }
     val latestBack by rememberUpdatedState(onBack)
-    val latestRoute by rememberUpdatedState(route)
-    val latestEnabled by rememberUpdatedState(enabled)
     val latestPreview by rememberUpdatedState(preview)
-    val scope=rememberCoroutineScope()
-    val animate = !reduced && scope.coroutineContext[MotionDurationScale]?.scaleFactor != 0f
-    val latestAnimate by rememberUpdatedState(animate)
-    var settling by remember { mutableStateOf<Job?>(null) }
-    DisposableEffect(progress) { onDispose { settling?.cancel() } }
-    PredictiveBackHandler(enabled=enabled) { events ->
-        settling?.cancel()
-        val origin=latestRoute
-        var receivedProgress=false
-        try {
-            events.collect { event ->
-                receivedProgress=true
-                edge=event.swipeEdge
-                if (latestEnabled && latestRoute==origin && latestAnimate) {
-                    progress.snapTo(event.progress.coerceIn(0f,1f))
+    val confirm by rememberUpdatedState(confirmBeforeLeaving)
+    val left by rememberUpdatedState(hasLeft)
+    val scope = rememberCoroutineScope()
+    val animationsAllowed = !reduced && scope.coroutineContext[MotionDurationScale]?.scaleFactor != 0f
+    val motionEnabled by rememberUpdatedState(animationsAllowed)
+    // Keep the callback on the same dispatcher for start, progress, cancel and commit.
+    DisposableEffect(dispatcher,progress) {
+        if (!enabled) return@DisposableEffect onDispose {}
+        var settling: Job? = null
+        var committing = false
+        fun settle(end: Float, duration: Int, done: () -> Unit = {}) {
+            settling?.cancel()
+            settling = scope.launch {
+                animate(progress.floatValue,end,animationSpec=tween(duration,easing=DolphinMotion.standard)) { v,_ ->
+                    progress.floatValue=v
                 }
+                done()
             }
-            if(receivedProgress && latestAnimate && latestEnabled && latestRoute==origin) {
-                val remaining=((1f-progress.value)*DolphinMotion.BACK_COMPLETE).toInt()
-                progress.animateTo(1f,tween(remaining,easing=DolphinMotion.standard))
-            }
-            if (latestEnabled && latestRoute==origin) {
-                val completed=receivedProgress && latestAnimate && latestPreview
-                latestBack(completed)
-                // Keep the exiting layer offscreen until its route is disposed.
-                if (!completed || !hasLeft()) progress.snapTo(0f)
-            }
-        } catch(cancelled: CancellationException) {
-            settling=scope.launch {
-                if(latestEnabled && latestRoute==origin) {
-                    progress.animateTo(0f,tween(if(latestAnimate)DolphinMotion.BACK_RESTORE else 0,easing=DolphinMotion.standard))
-                }
-            }
-            throw cancelled
         }
+        val callback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                if (committing) return
+                settling?.cancel()
+                edge=backEvent.swipeEdge
+                progress.floatValue=0f
+            }
+            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                if (!committing && motionEnabled) {
+                    edge=backEvent.swipeEdge
+                    progress.floatValue=backEvent.progress.coerceIn(0f,1f) * if (confirm) .35f else 1f
+                }
+            }
+            override fun handleOnBackCancelled() {
+                if (!committing) settle(0f,if (motionEnabled) DolphinMotion.BACK_RESTORE else 0)
+            }
+            override fun handleOnBackPressed() {
+                if (committing) return
+                committing=true
+                val complete=motionEnabled && latestPreview && !confirm && progress.floatValue>0f
+                fun finish() {
+                    latestBack(complete)
+                    if (!complete || !left()) {
+                        committing=false
+                        progress.floatValue=0f
+                    }
+                }
+                when {
+                    complete -> settle(1f,((1f-progress.floatValue)*DolphinMotion.BACK_COMPLETE).toInt(),::finish)
+                    motionEnabled && progress.floatValue>0f -> settle(0f,DolphinMotion.BACK_RESTORE,::finish)
+                    else -> finish()
+                }
+            }
+        }
+        dispatcher.addCallback(callback)
+        onDispose { callback.remove(); settling?.cancel() }
     }
-    val showCard by remember(progress) { derivedStateOf { progress.value>0f } }
-    if(preview && !sheet && animate && enabled && showCard) return cardMotion { progress.value }
+    val showCard by remember(progress) { derivedStateOf { progress.floatValue>0f } }
+    if(preview && !sheet && animationsAllowed && enabled && showCard) return cardMotion { progress.floatValue }
     val distance=with(LocalDensity.current) { 16.dp.toPx() }
     val foreground = Modifier.graphicsLayer {
-        val value=if(animate)progress.value else 0f
+        val value=if(animationsAllowed)progress.floatValue else 0f
         scaleX=if (sheet) 1f else 1f - .08f * value
         scaleY=scaleX
         translationX=if(sheet) 0f else distance * value * (if (edge == 0) 1f else -1f)
@@ -88,5 +109,5 @@ internal fun rememberPredictivePageBack(
         transformOrigin=if(sheet) TransformOrigin(.5f,1f) else TransformOrigin(if(edge==0)1f else 0f,.5f)
         shape=ContinuousCornerShape((24f*value).dp);clip=!sheet && value>0f
     }
-    return PredictiveBackMotion(foreground, Modifier, false) { if(animate)progress.value else 0f }
+    return PredictiveBackMotion(foreground, Modifier, false) { if(animationsAllowed)progress.floatValue else 0f }
 }

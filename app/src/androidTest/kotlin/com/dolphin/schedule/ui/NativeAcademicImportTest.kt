@@ -1,5 +1,6 @@
 package com.dolphin.schedule.ui
 
+import androidx.activity.BackEventCompat
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -119,6 +120,29 @@ class NativeAcademicImportTest {
         compose.waitUntil(10_000) { data().academicImport==null && !model.busy }
         assertEquals(baseline.schedule,data().schedule);assertEquals(baseline.books,data().books);assertEquals(baseline.settings,data().settings)
     }
+    @Test fun edgeBackPreviewsParentWithoutLosingTheRecognizedSchedule() {
+        deliver(snapshot(date=true))
+        val draft=requireNotNull(model.academicDraft)
+        val back=compose.activity.onBackPressedDispatcher
+        fun drag() {
+            compose.runOnIdle {
+                back.dispatchOnBackStarted(BackEventCompat(0f,600f,0f,BackEventCompat.EDGE_LEFT))
+                back.dispatchOnBackProgressed(BackEventCompat(240f,600f,.6f,BackEventCompat.EDGE_LEFT))
+            }
+            compose.onNodeWithTag("back-preview",useUnmergedTree=true).assertExists()
+            assertEquals(draft,model.academicDraft)
+        }
+        drag()
+        compose.runOnUiThread { back.dispatchOnBackCancelled() }
+        compose.onNodeWithTag("back-preview",useUnmergedTree=true).assertDoesNotExist()
+        compose.onNodeWithText("放弃这次识别？").assertDoesNotExist()
+        drag()
+        compose.runOnUiThread { back.onBackPressed() }
+        compose.onNodeWithText("放弃这次识别？").assertIsDisplayed()
+        compose.onNodeWithText("继续核对").performClick()
+        compose.runOnIdle { assertEquals(draft,model.academicDraft) }
+    }
+
     @Test fun changedScheduleBlocksSaveAndBackKeepsRecognizedDraftUntilExplicitDiscard() {
         deliver(snapshot(date=true))
         assertNotNull(model.academicPreview)

@@ -103,9 +103,10 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             val predictiveBack=rememberPredictivePageBack(
                 enabled=(page!=null || layoutEditing || searching) && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
                 route=if (page != null || searching) location else model.layout.selectedId,
-                reduced=performance.reduced,
+                reduced=false,
+                confirmBeforeLeaving=page!=null && !model.canPreviewPageBack(page),
                 hasLeft={ model.tab!=location.tab || model.pages.size<location.depth },
-                preview=searching || (page != null && model.canPreviewPageBack(page)),
+                preview=searching || page!=null,
             ) { completed ->
                 if (layoutEditing) {
                     model.layout.requestExit()
@@ -165,6 +166,7 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                             val preview=if(predictiveBack.previewVisible)parentRoute else swipe.target
                             val motion=when {
                                 model.showGuide -> guideBack
+                                predictiveBack.previewVisible -> predictiveBack
                                 swipe.target!=null -> swipe.motion
                                 else -> predictiveBack
                             }

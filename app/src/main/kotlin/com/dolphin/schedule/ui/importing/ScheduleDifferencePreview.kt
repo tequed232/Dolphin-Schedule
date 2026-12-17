@@ -69,7 +69,7 @@ private fun ScheduleDifferenceSheet(before: Schedule,after: Schedule,difference:
         if(difference.removed.isNotEmpty())add(DifferenceFilter.REMOVED)
     }
     fun shows(section: DifferenceFilter)=section in filters && (filter==DifferenceFilter.ALL || filter==section)
-    ModalBottomSheet(onDismissRequest=onClose,sheetState=sheet) {
+    ModalBottomSheet(onDismissRequest=onClose,sheetState=sheet,containerColor=MaterialTheme.colorScheme.surface) {
         val listState=key(view) { rememberLazyListState() }
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(.85f).testTag("schedule-difference-list"),
             state=listState,
