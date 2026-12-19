@@ -62,23 +62,49 @@ class NativePredictiveBackTest {
         }
         compose.waitForIdle()
     }
-    @Test fun horizontalSwipeCancelsThenSwitchesTabsAndPopsOneChild() {
+    @Test fun horizontalSwipeDoesNotNavigate() {
         compose.runOnIdle { model.select(MainTab.SETTINGS) }
-        val page = compose.onNodeWithTag("page-content")
-        page.performTouchInput { swipe(center, center.copy(x=width*.63f), 250) }
-        compose.runOnIdle { assertEquals(MainTab.SETTINGS, model.tab) }
-        page.performTouchInput { swipeRight(durationMillis=400) }
-        compose.runOnIdle { assertEquals(MainTab.OVERVIEW, model.tab) }
-        page.performTouchInput { swipeLeft(durationMillis=400) }
+        val page=compose.onNodeWithTag("page-content")
+        fun swipeInsidePage() {
+            page.performTouchInput { swipe(center,center.copy(x=width*.94f),400) }
+            compose.waitForIdle()
+            page.performTouchInput { swipe(center,center.copy(x=width*.06f),400) }
+            compose.waitForIdle()
+        }
+        swipeInsidePage()
         compose.runOnIdle {
-            assertEquals(MainTab.SETTINGS, model.tab)
+            assertEquals(MainTab.SETTINGS,model.tab)
             model.open(NativePage.APPEARANCE)
             model.open(NativePage.SAFE_AREA)
         }
-        page.performTouchInput { swipeRight(durationMillis=400) }
-        compose.runOnIdle { assertEquals(listOf(NativePage.APPEARANCE), model.pages.toList()) }
+        swipeInsidePage()
+        compose.runOnIdle { assertEquals(listOf(NativePage.APPEARANCE,NativePage.SAFE_AREA),model.pages.toList()) }
     }
-
+    @Test fun zeroProgressSystemGesturePreviewsCancelsAndPopsOnlyOnce() {
+        compose.runOnIdle { model.open(NativePage.APPEARANCE); model.open(NativePage.SAFE_AREA) }
+        val page=compose.onNodeWithTag("page-content")
+        val width=page.fetchSemanticsNode().boundsInRoot.width
+        compose.mainClock.autoAdvance=false
+        startGesture(0f)
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNodeWithTag("back-preview",useUnmergedTree=true).assertExists()
+        val revealed=page.fetchSemanticsNode().boundsInRoot.width
+        assertTrue(revealed>width/2 && revealed<width)
+        compose.mainClock.advanceTimeBy(450)
+        assertTrue(page.fetchSemanticsNode().boundsInRoot.width<revealed)
+        compose.mainClock.autoAdvance=true
+        compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertEquals(width,page.fetchSemanticsNode().boundsInRoot.width,1f)
+        assertEquals(NativePage.SAFE_AREA,model.pages.last())
+        compose.mainClock.autoAdvance=false
+        startGesture(0f,BackEventCompat.EDGE_RIGHT)
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNodeWithTag("back-preview",useUnmergedTree=true).assertExists()
+        compose.runOnUiThread { dispatcher().onBackPressed() }
+        compose.mainClock.autoAdvance=true
+        compose.runOnIdle { assertEquals(listOf(NativePage.APPEARANCE),model.pages.toList()) }
+    }
     @Test fun cancellationRestoresPageAndCompletionPopsExactlyOneLevel() {
         compose.runOnUiThread { model.open(NativePage.APPEARANCE);model.open(NativePage.SAFE_AREA) }
         compose.waitForIdle()

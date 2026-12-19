@@ -41,7 +41,6 @@ import com.dolphin.schedule.ui.common.dolphinInsets
 import com.dolphin.schedule.ui.common.observeDolphinPerformance
 import com.dolphin.schedule.ui.common.rememberNativePerformance
 import com.dolphin.schedule.ui.navigation.PageLocation
-import com.dolphin.schedule.ui.navigation.rememberCardSwipe
 import com.dolphin.schedule.ui.navigation.dockTabs
 import com.dolphin.schedule.ui.navigation.PageMotion
 import com.dolphin.schedule.ui.navigation.rememberPredictivePageBack
@@ -120,27 +119,6 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             }
             val parentRoute=PageLocation(backTab,stack.getOrNull(stack.size-2),
                 (stack.size-1).coerceAtLeast(0),model.modeFor(backTab))
-            val swipe=rememberCardSwipe(
-                current=location,
-                enabled=!location.welcome && !layoutEditing && !keyboard && !predictiveBack.previewVisible &&
-                    model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null &&
-                    (page==null || model.canPreviewPageBack(page)),
-                reduced=performance.reduced,
-                resolve={ step ->
-                    if(page!=null || searching) parentRoute.takeIf { step<0 }
-                    else dockTabs.getOrNull(dockTabs.indexOf(location.tab)+step)?.let {
-                        PageLocation(it,null,0,model.modeFor(it))
-                    }
-                },
-                commit={ target ->
-                    when {
-                        page!=null -> model.back()
-                        searching -> model.leaveSearch()
-                        else -> model.select(target.tab)
-                    }
-                    if(model.tab==target.tab && model.pages.size==target.depth)previewCompletedAt=target
-                },
-            )
             val guideBack=rememberPredictivePageBack(model.showGuide,location,performance.reduced) { model.finishGuide() }
             val performanceObserver=if(data?.background!=null && preferences.backgroundEnabled)Modifier.observeDolphinPerformance(performance) else Modifier
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(performanceObserver)) {
@@ -151,7 +129,7 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                 contentWindowInsets=if(!keyboard)safeInsets.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal) else safeInsets,
                 snackbarHost={SnackbarHost(snack,Modifier.padding(bottom=if(page==null && !keyboard)72.dp else 0.dp))},
             ) { insets ->
-                Box(Modifier.fillMaxSize().padding(insets).then(swipe.input)) {
+                Box(Modifier.fillMaxSize().padding(insets)) {
                     when(val current=state) {
                         RepositoryState.Loading -> Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
                             CircularProgressIndicator();Text("正在读取本地课表")
@@ -163,11 +141,10 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                         is RepositoryState.Ready -> {
                             val value=current.snapshot.data
                             val welcome=!value.onboarded || model.showGuide
-                            val preview=if(predictiveBack.previewVisible)parentRoute else swipe.target
+                            val preview=if(predictiveBack.previewVisible)parentRoute else null
                             val motion=when {
                                 model.showGuide -> guideBack
                                 predictiveBack.previewVisible -> predictiveBack
-                                swipe.target!=null -> swipe.motion
                                 else -> predictiveBack
                             }
                             PageMotion(
