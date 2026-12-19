@@ -80,31 +80,16 @@ class NativePredictiveBackTest {
         swipeInsidePage()
         compose.runOnIdle { assertEquals(listOf(NativePage.APPEARANCE,NativePage.SAFE_AREA),model.pages.toList()) }
     }
-    @Test fun zeroProgressSystemGesturePreviewsCancelsAndPopsOnlyOnce() {
+    @Test fun zeroProgressNeverMovesTheCardByTimeAlone() {
         compose.runOnIdle { model.open(NativePage.APPEARANCE); model.open(NativePage.SAFE_AREA) }
-        val page=compose.onNodeWithTag("page-content")
-        val width=page.fetchSemanticsNode().boundsInRoot.width
-        compose.mainClock.autoAdvance=false
-        startGesture(0f)
-        compose.mainClock.advanceTimeBy(400)
-        compose.onNodeWithTag("back-preview",useUnmergedTree=true).assertExists()
-        val revealed=page.fetchSemanticsNode().boundsInRoot.width
-        assertTrue(revealed>width/2 && revealed<width)
-        compose.mainClock.advanceTimeBy(450)
-        assertTrue(page.fetchSemanticsNode().boundsInRoot.width<revealed)
-        compose.mainClock.autoAdvance=true
-        compose.runOnUiThread { dispatcher().dispatchOnBackCancelled() }
         compose.waitForIdle()
-        assertEquals(width,page.fetchSemanticsNode().boundsInRoot.width,1f)
-        assertEquals(NativePage.SAFE_AREA,model.pages.last())
-        compose.mainClock.autoAdvance=false
-        startGesture(0f,BackEventCompat.EDGE_RIGHT)
-        compose.mainClock.advanceTimeBy(400)
-        compose.onNodeWithTag("back-preview",useUnmergedTree=true).assertExists()
+        startGesture(0f)
+        compose.mainClock.advanceTimeBy(900)
+        compose.onNodeWithTag("back-preview",useUnmergedTree=true).assertDoesNotExist()
         compose.runOnUiThread { dispatcher().onBackPressed() }
-        compose.mainClock.autoAdvance=true
         compose.runOnIdle { assertEquals(listOf(NativePage.APPEARANCE),model.pages.toList()) }
     }
+
     @Test fun cancellationRestoresPageAndCompletionPopsExactlyOneLevel() {
         compose.runOnUiThread { model.open(NativePage.APPEARANCE);model.open(NativePage.SAFE_AREA) }
         compose.waitForIdle()

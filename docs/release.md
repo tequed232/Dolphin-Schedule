@@ -8,6 +8,8 @@
 
 正式包名为 `com.dolphin.schedule`，debug 增加 `.debug`。更名前的旧包需手动迁移，同包升级必须保持发行签名并递增版本码。`release-identity.json` 记录公开包名与发行证书 SHA-256，不含私钥。
 
+从 1.7.0 开始使用新发行证书。此前使用旧证书签名的版本无法直接升级，卸载前请导出并核实课表备份。后续升级以 1.7.0 的签名为准。
+
 ## 签名配置
 
 在 Git 忽略的 `signing.local.properties` 中配置：

@@ -100,7 +100,7 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
             val keyboard=WindowInsets.ime.getBottom(LocalDensity.current)>0
             val layoutEditing=page==null && model.tab==MainTab.GRID && model.layout.selectedId!=null
             val predictiveBack=rememberPredictivePageBack(
-                enabled=(page!=null || layoutEditing || searching) && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
+                enabled=(page!=null || layoutEditing || searching) && !(page!=null && model.systemPage && stack.size==1 && model.canPreviewPageBack(page)) && model.edit==null && model.detailId==null && !model.books.open && model.periodEdit==null && !model.showGuide,
                 route=if (page != null || searching) location else model.layout.selectedId,
                 reduced=false,
                 confirmBeforeLeaving=page!=null && !model.canPreviewPageBack(page),
@@ -172,8 +172,8 @@ fun DolphinApp(model: DolphinViewModel,onExit: ()->Unit,onAcademic: (Boolean)->U
                             AnimatedVisibility(
                                 visible=!welcome && page==null && (!keyboard || (layoutEditing && model.edit==null)) && !model.books.open,
                                 modifier=Modifier.align(Alignment.BottomCenter).padding(start=16.dp,end=16.dp,top=8.dp,bottom=8.dp+(if(keyboard)0.dp else safeBottom)).widthIn(max=320.dp).fillMaxWidth(),
-                                enter=fadeIn(tween(dockTime))+slideInVertically(tween(dockTime)) { it/3 },
-                                exit=fadeOut(tween(dockTime))+slideOutVertically(tween(dockTime)) { it/3 },
+                                enter=if(dockTime==0) EnterTransition.None else fadeIn(tween(dockTime))+slideInVertically(tween(dockTime)) { it/3 },
+                                exit=if(dockTime==0) ExitTransition.None else fadeOut(tween(dockTime))+slideOutVertically(tween(dockTime)) { it/3 },
                             ) {
                                 Crossfade(
                                     targetState=layoutEditing,

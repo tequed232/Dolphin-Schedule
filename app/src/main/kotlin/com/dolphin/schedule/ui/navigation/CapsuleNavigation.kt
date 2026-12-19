@@ -5,6 +5,11 @@ import com.dolphin.schedule.R
 import com.dolphin.schedule.ui.common.DolphinMotion
 import com.dolphin.schedule.ui.common.DolphinSymbol
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.remember
@@ -78,21 +83,34 @@ fun CapsuleNavigation(
                     val bounds=indicator.value
                     drawRoundRect(colors.primaryContainer,bounds.topLeft,bounds.size,CornerRadius(bounds.height/2))
                 }
+                val selection=updateTransition(selected,label="导航选择")
                 Row(Modifier.fillMaxSize().selectableGroup()) {
                     dockTabs.forEach { tab ->
                         val active=tab==selected
+                        val fraction by selection.animateFloat(
+                            transitionSpec={ tween(duration,easing=DolphinMotion.standard) },
+                            label=tab.title
+                        ) { if(it==tab) 1f else 0f }
                         val interaction=remember(tab) { MutableInteractionSource() }
                         val pressed by interaction.collectIsPressedAsState()
                         val scale=animateFloatAsState(if(pressed && !reduced).95f else 1f,tween(if(reduced)0 else DolphinMotion.PRESS),label="按压")
                         val tint=if(active)colors.onPrimaryContainer else colors.onSurfaceVariant
                         Surface(selected=active,onClick={onSelect(tab)},interactionSource=interaction,
-                            modifier=Modifier.weight(if(active)expanded.value else unit.value).fillMaxHeight()
+                            modifier=Modifier.weight(unit.value+(expanded.value-unit.value)*fraction).fillMaxHeight()
                                 .semantics { contentDescription=tab.title;role=Role.Tab }
                                 .graphicsLayer { scaleX=scale.value;scaleY=scale.value },
                             shape=CircleShape,color=Color.Transparent,contentColor=tint) {
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
                                 TabSymbol(tab,Modifier.size(21.dp),selected=active)
-                                if(active)Text(tab.title,Modifier.padding(start=4.dp),style=MaterialTheme.typography.labelLarge,
+                                if(fraction>0f)Text(tab.title,Modifier
+                                    .layout { measurable, _ ->
+                                        val label=measurable.measure(Constraints())
+                                        layout((label.width*fraction).roundToInt(),label.height) {
+                                            label.placeRelative(0,0)
+                                        }
+                                    }
+                                    .graphicsLayer { alpha=(2*fraction-1f).coerceIn(0f,1f) }
+                                    .padding(start=4.dp),softWrap=false,style=MaterialTheme.typography.labelLarge,
                                     fontSize=(14f.coerceAtMost((expanded.value-34f)/(2*density.fontScale))).coerceAtLeast(10f).sp,
                                     fontWeight=FontWeight.SemiBold,maxLines=1)
                             }

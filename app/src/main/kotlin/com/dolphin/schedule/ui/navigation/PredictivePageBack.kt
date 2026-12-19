@@ -15,8 +15,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.dolphin.schedule.ui.common.DolphinMotion
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import androidx.compose.animation.core.CubicBezierEasing
 import kotlinx.coroutines.launch
 
 internal class PredictiveBackMotion(
@@ -53,18 +51,10 @@ internal fun rememberPredictivePageBack(
         var settling: Job? = null
         var committing = false
         var tracking = false
-        var hasProgress = false
-        var offset = 0f
-        var previewSpeed = 0f
         fun settle(end: Float, duration: Int, done: () -> Unit = {}) {
             settling?.cancel()
-            // Match the preview velocity at release, then ease out at the edge.
-            val easing = if (end == 1f && !hasProgress) {
-                val slope = previewSpeed * duration / (1f-progress.floatValue).coerceAtLeast(.001f)
-                CubicBezierEasing(.28f,(.28f*slope).coerceIn(0f,.8f),.46f,1f)
-            } else DolphinMotion.standard
             settling = scope.launch {
-                animate(progress.floatValue,end,animationSpec=tween(duration,easing=easing)) { v,_ ->
+                animate(progress.floatValue,end,animationSpec=tween(duration,easing=DolphinMotion.standard)) { v,_ ->
                     progress.floatValue=v
                 }
                 done()
@@ -75,41 +65,13 @@ internal fun rememberPredictivePageBack(
                 if (committing) return
                 settling?.cancel()
                 tracking=true
-                hasProgress=false
-                previewSpeed=0f
                 edge=backEvent.swipeEdge
-                // Some system gestures only send zero progress between start and commit.
-                // Give live input priority, then reveal the parent without navigating.
-                if (motionEnabled && latestPreview) {
-                    settling=scope.launch {
-                        delay(40)
-                        if (!tracking || hasProgress || !motionEnabled) return@launch
-                        val start=progress.floatValue
-                        val range=((if (confirm) .30f else if (sheet) .55f else .82f)-start).coerceAtLeast(0f)
-                        val epoch=withFrameNanos { it }
-                        // No fixed detent. Continue revealing while the system owns the gesture.
-                        while (tracking && !hasProgress && motionEnabled) {
-                            val ms=withFrameNanos { it-epoch } / 1_000_000f
-                            val denominator=ms+460f
-                            progress.floatValue=start+range*ms/denominator
-                            previewSpeed=range*460f/(denominator*denominator)
-                        }
-                    }
-                }
+                progress.floatValue=0f
             }
             override fun handleOnBackProgressed(backEvent: BackEventCompat) {
                 if (!tracking || committing || !motionEnabled) return
-                val value=backEvent.progress.coerceIn(0f,1f)
-                if (!hasProgress) {
-                    if (value==0f) return
-                    settling?.cancel()
-                    // A late first sample must not snap the revealed card back to zero.
-                    offset=if (progress.floatValue>value) progress.floatValue else 0f
-                    hasProgress=true
-                }
                 edge=backEvent.swipeEdge
-                val limit=if (confirm) .35f else 1f
-                progress.floatValue=offset+(limit-offset)*value
+                progress.floatValue=backEvent.progress.coerceIn(0f,1f) * if (confirm) .35f else 1f
             }
             override fun handleOnBackCancelled() {
                 tracking=false
@@ -131,7 +93,7 @@ internal fun rememberPredictivePageBack(
                 when {
                     complete -> {
                         val remaining=1f-progress.floatValue
-                        val duration=if (hasProgress) remaining*DolphinMotion.BACK_COMPLETE else 110f+remaining*135f
+                        val duration=remaining*DolphinMotion.BACK_COMPLETE
                         settle(1f,duration.toInt(),::finish)
                     }
                     motionEnabled && progress.floatValue>0f -> settle(0f,DolphinMotion.BACK_RESTORE,::finish)

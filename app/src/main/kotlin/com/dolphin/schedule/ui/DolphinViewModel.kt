@@ -212,7 +212,20 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
         this.tab=tab;saved["tab"]=tab.name;pages.clear();savePages()
         if(tab==MainTab.LIST || tab==MainTab.GRID)modeUpdates.trySend(tab.name.lowercase(java.util.Locale.ROOT))
     }
-    fun open(page: NativePage) { layout.exit();if(pages.lastOrNull()!=page){pages+=page;savePages()} }
+    internal var launchPage: ((NativePage) -> Unit)? = null
+    internal var finishPage: (() -> Unit)? = null
+    internal val systemPage get() = finishPage != null
+    fun open(page: NativePage) {
+        layout.exit()
+        if (pages.lastOrNull()==page) return
+        val launch=launchPage
+        if (launch!=null && academicDraft==null && !files.dirty && !showGuide) {
+            launch(page)
+        } else {
+            pages+=page
+            savePages()
+        }
+    }
     fun canPreviewPageBack(page: NativePage): Boolean = !busy && !academicBusy && when (page) {
         NativePage.BACKGROUND -> !background.busy && background.previewBlur == null
         NativePage.FILE_IMPORT -> !files.dirty
@@ -231,7 +244,11 @@ class DolphinViewModel(application: Application,private val saved: SavedStateHan
         if(academicBusy || busy)return true
         popPage();return true
     }
-    private fun popPage() { pages.removeAt(pages.lastIndex);savePages() }
+    private fun popPage() {
+        if (systemPage && pages.size==1) { finishPage?.invoke(); return }
+        pages.removeAt(pages.lastIndex)
+        savePages()
+    }
     private fun savePages() { saved["pages"]=ArrayList(pages.map { it.name }) }
     fun show(course: Course,date: LocalDate?=null) = show(course,date,null)
     internal fun show(course: Course,date: LocalDate?,origin: CourseDetailOrigin?) {
